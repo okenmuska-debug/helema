@@ -1,0 +1,152 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>喝了吗 · 粤语金曲微醺夜</title>
+  <style>
+    ::-webkit-scrollbar { display: none; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      background: linear-gradient(180deg, #03001B 27%, #030066 100%);
+      color: #fff;
+      font-family: "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+      max-width: 430px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+    }
+    #scroll-content { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .glass {
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 16px;
+    }
+    #cta-bar {
+      flex-shrink: 0;
+      background: rgba(3,0,27,0.95);
+      backdrop-filter: blur(20px);
+      border-top: 1px solid rgba(255,255,255,0.08);
+      padding: 12px 16px 28px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .buy-btn {
+      flex: 1; height: 50px;
+      border: none; border-radius: 14px;
+      font-size: 16px; font-weight: 900;
+      cursor: pointer;
+      position: relative; overflow: hidden;
+      transition: transform .15s;
+    }
+    .buy-btn:active { transform: scale(0.97); }
+    .buy-btn::before {
+      content: '';
+      position: absolute; top: 0; left: -60%;
+      width: 40%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+      animation: shimmer 2.5s ease-in-out infinite;
+    }
+    @keyframes shimmer { 0%{left:-60%} 100%{left:160%} }
+  </style>
+</head>
+<body>
+<div id="scroll-content">
+  <div style="position:relative;height:45vh;min-height:260px;overflow:hidden;">
+    <div style="position:absolute;inset:0;background:linear-gradient(160deg,#001530,#002a55,#001020);display:flex;align-items:center;justify-content:center;">
+      <span style="font-size:140px;filter:drop-shadow(0 8px 40px #00F0FF99);line-height:1;">🎤</span>
+    </div>
+    <div style="position:absolute;inset:0;background:linear-gradient(to bottom,transparent 40%,#03001B 100%);"></div>
+    <button onclick="history.back()" style="position:absolute;top:14px;left:16px;width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;color:#fff;backdrop-filter:blur(8px);">←</button>
+    <div style="position:absolute;bottom:20px;left:16px;right:16px;">
+      <span style="background:rgba(0,240,255,0.2);color:#00F0FF;font-size:11px;font-weight:800;border-radius:999px;padding:4px 12px;display:inline-block;margin-bottom:8px;">本周六 21:00 · ¥58</span>
+      <h1 style="font-size:28px;font-weight:900;color:#fff;line-height:1.2;margin:0;">粤语金曲微醺夜</h1>
+    </div>
+  </div>
+
+  <div style="padding:0 16px 16px;">
+    <div class="glass" style="padding:14px;margin-bottom:16px;">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+        <span style="font-size:18px;">🕗</span>
+        <div>
+          <div style="font-size:14px;font-weight:700;">本周六 21:00</div>
+          <div style="font-size:11px;color:rgba(255,255,255,0.4);margin-top:2px;">活动持续至凌晨2:00</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span style="font-size:18px;">📍</span>
+        <div style="font-size:14px;font-weight:700;">深圳市南山区 · 粤海街道</div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+      <span style="background:rgba(0,240,255,0.12);color:#00F0FF;border:1px solid rgba(0,240,255,0.25);font-size:12px;font-weight:600;border-radius:999px;padding:5px 12px;">#粤语金曲</span>
+      <span style="background:rgba(0,240,255,0.12);color:#00F0FF;border:1px solid rgba(0,240,255,0.25);font-size:12px;font-weight:600;border-radius:999px;padding:5px 12px;">#电音</span>
+      <span style="background:rgba(0,240,255,0.12);color:#00F0FF;border:1px solid rgba(0,240,255,0.25);font-size:12px;font-weight:600;border-radius:999px;padding:5px 12px;">#深夜派对</span>
+    </div>
+
+    <div style="margin-bottom:16px;">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+        <span style="display:inline-block;width:3px;height:16px;background:#00F0FF;border-radius:2px;box-shadow:0 0 8px #00F0FF;"></span>
+        <span style="font-size:15px;font-weight:800;">活动亮点</span>
+      </div>
+      <div style="display:flex;gap:12px;align-items:flex-start;padding:12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:12px;margin-bottom:8px;">
+        <div style="width:40px;height:40px;border-radius:12px;background:rgba(0,240,255,0.15);border:1px solid rgba(0,240,255,0.25);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">🎵</div>
+        <div>
+          <div style="font-size:14px;font-weight:700;color:#fff;margin-bottom:3px;">千禧复古</div>
+          <div style="font-size:12px;color:rgba(255,255,255,0.45);">DJ轮播经典粤语R&B，整晚不停歇</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:12px;align-items:flex-start;padding:12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:12px;margin-bottom:8px;">
+        <div style="width:40px;height:40px;border-radius:12px;background:rgba(0,240,255,0.15);border:1px solid rgba(0,240,255,0.25);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">🤖</div>
+        <div>
+          <div style="font-size:14px;font-weight:700;color:#fff;margin-bottom:3px;">Cyberpunk</div>
+          <div style="font-size:12px;color:rgba(255,255,255,0.45);">赛博朋克舞曲穿插，燃爆全场</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:12px;align-items:flex-start;padding:12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:12px;margin-bottom:8px;">
+        <div style="width:40px;height:40px;border-radius:12px;background:rgba(0,240,255,0.15);border:1px solid rgba(0,240,255,0.25);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">🍹</div>
+        <div>
+          <div style="font-size:14px;font-weight:700;color:#fff;margin-bottom:3px;">人手特调</div>
+          <div style="font-size:12px;color:rgba(255,255,255,0.45);">入场即送限定特调一杯</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="glass" style="padding:16px;margin-bottom:16px;">
+      <div style="font-size:13px;font-weight:800;color:rgba(255,255,255,0.5);letter-spacing:1.5px;margin-bottom:10px;">活动介绍</div>
+      <p style="font-size:14px;color:rgba(255,255,255,0.8);line-height:1.8;margin:0;">那些年我们一起唱过的粤语金曲，今晚重新燃起。DJ精心编排千禧年复古粤语R&B与Cyberpunk舞曲，整晚不停歇。入场即送限定特调，一起在音乐里微醺。</p>
+    </div>
+  </div>
+</div>
+
+<!-- 安全提示 -->
+<div style="padding:8px 16px 4px;background:rgba(3,0,27,0.95);backdrop-filter:blur(20px);display:flex;align-items:flex-start;gap:6px;">
+  <span style="font-size:13px;flex-shrink:0;"></span>
+  <span style="font-size:10px;color:rgba(255,255,255,0.35);line-height:1.5;">请理性饮酒，未成年人禁止参与含酒精活动。夜间出行注意安全，切勿酒后驾车。与陌生人社交请保持警惕，保护个人信息安全。</span>
+</div>
+
+<div id="cta-bar">
+  <div>
+    <div style="font-size:24px;font-weight:900;color:#00F0FF;">¥58/人</div>
+    <div style="font-size:11px;color:rgba(255,255,255,0.35);">含入场+限定特调一杯</div>
+  </div>
+  <button class="buy-btn" style="background:#00F0FF;color:#111;" onclick="doSignup(this)">立即报名</button>
+</div>
+
+<script>
+function doSignup(btn) {
+  if (!confirm('参与须知：\n\n 请理性饮酒，适量为宜\n 切勿酒后驾车，请选择代驾或公共交通\n 夜间出行注意安全，结伴同行\n 与陌生人社交保持警惕，保护个人信息\n\n确认已阅读并同意以上须知？')) return
+  btn.textContent = '✓ 报名成功！'
+  btn.style.background = 'rgba(204,255,0,0.3)'
+  btn.style.color = '#CCFF00'
+  btn.style.pointerEvents = 'none'
+}
+</script>
+</body>
+</html>
+

@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>帖子详情</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    ::-webkit-scrollbar { display: none; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      height: 100%; margin: 0;
+      background: linear-gradient(180deg, #03001B 0%, #030066 100%);
+      color: #fff;
+      font-family: "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+      max-width: 430px; margin: 0 auto;
+      overflow-x: hidden;
+    }
+    .glass {
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 16px;
+    }
+    /* 配方卡片折叠/展开 */
+    @keyframes result-in {
+      from { opacity:0; transform: translateY(16px); }
+      to   { opacity:1; transform: translateY(0); }
+    }
+    .recipe-card-wrap { animation: result-in .4s ease both; }
+
+    /* 评论区 */
+    .comment-item { display:flex; gap:10px; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  </style>
+  <script src="https://mcp.figma.com/mcp/html-to-design/capture.js" async></script>
+  <script>
+    window.addEventListener('load', () => {
+      document.documentElement.style.height = 'auto';
+      document.body.style.height = 'auto';
+      document.body.style.minHeight = document.body.scrollHeight + 'px';
+    });
+  </script>
+</head>
+<body>
+
+<!-- 顶部封面图 + 返回 -->
+<div id="cover-wrap" style="position:relative; height:280px; overflow:hidden;">
+  <img id="cover-img" src="" style="width:100%;height:100%;object-fit:cover;display:block;" />
+  <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,0,27,0.3) 0%,rgba(3,0,27,0.85) 100%);"></div>
+  <!-- 返回 -->
+  <button onclick="history.back()" style="
+    position:absolute;top:52px;left:16px;
+    width:38px;height:38px;border-radius:50%;
+    background:rgba(255,255,255,0.12);
+    border:1px solid rgba(255,255,255,0.18);
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;font-size:18px;color:#fff;
+    backdrop-filter:blur(8px);
+  ">←</button>
+  <!-- 右上操作 -->
+  <div style="position:absolute;top:52px;right:16px;display:flex;gap:8px;">
+    <button onclick="toggleLike()" id="btn-like" style="
+      width:38px;height:38px;border-radius:50%;
+      background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.18);
+      display:flex;align-items:center;justify-content:center;
+      cursor:pointer;font-size:18px;backdrop-filter:blur(8px);
+    ">🤍</button>
+    <button style="
+      width:38px;height:38px;border-radius:50%;
+      background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.18);
+      display:flex;align-items:center;justify-content:center;
+      cursor:pointer;font-size:18px;backdrop-filter:blur(8px);
+    ">⋯</button>
+  </div>
+  <!-- 封面底部标签 -->
+  <div id="cover-tags" style="position:absolute;bottom:16px;left:16px;display:flex;gap:6px;flex-wrap:wrap;"></div>
+</div>
+
+<!-- 主体内容 -->
+<div style="padding:0 16px 100px;">
+
+  <!-- 作者信息 -->
+  <div style="display:flex;align-items:center;gap:10px;padding:16px 0 12px;">
+    <img id="author-avatar" src="" style="width:40px;height:40px;border-radius:50%;border:2px solid rgba(204,255,0,0.3);" />
+    <div style="flex:1;">
+      <div id="author-name" style="font-size:14px;font-weight:700;color:#fff;"></div>
+      <div id="post-time" style="font-size:11px;color:rgba(255,255,255,0.35);margin-top:2px;"></div>
+    </div>
+    <button style="
+      padding:7px 16px;border-radius:999px;
+      background:rgba(204,255,0,0.12);border:1px solid rgba(204,255,0,0.4);
+      color:#CCFF00;font-size:12px;font-weight:700;cursor:pointer;
+    ">+ 关注</button>
+  </div>
+
+  <!-- 标题 -->
+  <h1 id="post-title" style="font-size:20px;font-weight:900;color:#fff;line-height:1.3;margin:0 0 12px;letter-spacing:0.3px;"></h1>
+
+  <!-- 正文 -->
+  <div id="post-body" style="font-size:14px;color:rgba(255,255,255,0.75);line-height:1.9;margin-bottom:20px;"></div>
+
+  <!-- ── 特殊组件区（根据类型动态插入） ── -->
+  <div id="special-widget"></div>
+
+  <!-- 互动数据 -->
+  <div style="display:flex;gap:20px;padding:14px 0;border-top:1px solid rgba(255,255,255,0.07);border-bottom:1px solid rgba(255,255,255,0.07);margin-bottom:20px;">
+    <div style="display:flex;align-items:center;gap:5px;cursor:pointer;" onclick="toggleLike()">
+      <span id="like-icon" style="font-size:18px;">🤍</span>
+      <span id="like-count" style="font-size:13px;color:rgba(255,255,255,0.5);"></span>
+    </div>
+    <div style="display:flex;align-items:center;gap:5px;">
+      <span style="font-size:18px;">💬</span>
+      <span id="comment-count" style="font-size:13px;color:rgba(255,255,255,0.5);"></span>
+    </div>
+    <div style="display:flex;align-items:center;gap:5px;">
+      <span style="font-size:18px;">↗️</span>
+      <span style="font-size:13px;color:rgba(255,255,255,0.5);">分享</span>
+    </div>
+  </div>
+
+  <!-- 评论区 -->
+  <div>
+    <div style="font-size:14px;font-weight:700;color:#fff;margin-bottom:14px;">评论 <span id="comment-num" style="color:rgba(255,255,255,0.35);font-weight:400;"></span></div>
+    <div id="comments-list"></div>
+  </div>
+
+</div>
+
+<!-- 底部评论输入栏 -->
+<div style="
+  position:sticky;bottom:0;left:0;
+  width:100%;max-width:430px;
+  padding:10px 16px 24px;
+  background:rgba(3,0,40,0.85);
+  backdrop-filter:blur(20px);
+  border-top:1px solid rgba(255,255,255,0.08);
+  display:flex;gap:10px;align-items:center;
+">
+  <input placeholder="说点什么..." style="
+    flex:1;height:40px;padding:0 14px;
+    background:rgba(255,255,255,0.08);
+    border:1px solid rgba(255,255,255,0.12);
+    border-radius:999px;color:#fff;font-size:13px;outline:none;
+  " onfocus="this.style.borderColor='rgba(204,255,0,0.4)'" onblur="this.style.borderColor='rgba(255,255,255,0.12)'" />
+  <button style="
+    width:40px;height:40px;border-radius:50%;
+    background:#CCFF00;border:none;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 0 12px rgba(204,255,0,0.4);
+  ">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+  </button>
+</div>
+
+<script>
+// 隐藏父页面 TabBar
+window.parent.postMessage({ action: 'hideTabbar' }, '*')
+window.addEventListener('pagehide', () => {
+  window.parent.postMessage({ action: 'showTabbar' }, '*')
+})
+
+// ============================================================
+// 帖子数据库
+// ============================================================
+const POSTS = {
+  1: {
+    type: 'recipe',  // 调酒配方
+    cover: 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=800&q=80',
+    tags: [{ text: '📍 1.2km', color: '#CCFF00', bg: 'rgba(204,255,0,0.15)', border: 'rgba(204,255,0,0.4)' }, { text: '限时优惠', color: '#FF5C00', bg: 'rgba(255,92,0,0.15)', border: 'rgba(255,92,0,0.4)' }],
+    author: { name: '调酒师小K', avatar: 'avatars/avatar-5.svg', time: '2小时前' },
+    title: '深夜特调｜蓝色忧郁马天尼',
+    body: '失眠的夜晚，最适合一杯蓝色忧郁马天尼。\n\n这款酒用蓝橙力娇酒调出迷人的蓝紫色，加上伏特加的烈感和柠檬汁的酸爽，喝下去的瞬间，所有的忧郁都变成了一种浪漫。\n\n调制技巧：冰块一定要提前冰镇摇酒壶，这样酒液会更加清澈透亮。倒入杯中时沿着杯壁缓缓倒入，保留那一层渐变的蓝色。',
+    likes: 328, comments: 42,
+    recipe: {
+      name: '蓝色忧郁马天尼',
+      emoji: '🍸',
+      color1: '#1a0080', color2: '#0066ff',
+      ingredients: ['伏特加 45ml', '蓝橙力娇酒 15ml', '柠檬汁 20ml', '糖浆 10ml', '冰块 适量']
+    }
+  },
+  2: {
+    type: 'recipe',
+    cover: 'https://images.unsplash.com/photo-1551024709-8f23befc6f87?w=800&q=80',
+    tags: [{ text: '#AI调酒', color: '#FFD600', bg: 'rgba(255,214,0,0.1)', border: 'transparent' }, { text: '#情绪', color: '#FFD600', bg: 'rgba(255,214,0,0.1)', border: 'transparent' }],
+    author: { name: 'AIGC酒神', avatar: 'avatars/avatar-8.svg', time: '5小时前' },
+    title: '今晚喝什么？AI帮你选专属配方',
+    body: '用了一周「喝了吗」的AI调酒功能，每次输入心情，它都能给我推荐一款完全没喝过的配方。\n\n今天心情有点emo，AI给我推荐了「紫罗兰星球」——紫罗兰利口酒+荔枝蒸馏酒+苏打水，喝起来甜甜的，像被人轻轻抱了一下。\n\n强烈推荐大家试试，每次都有惊喜！',
+    likes: 512, comments: 88,
+    recipe: {
+      name: '紫罗兰星球',
+      emoji: '🌌',
+      color1: '#4a0080', color2: '#cc44ff',
+      ingredients: ['紫罗兰利口酒 30ml', '荔枝蒸馏酒 25ml', '柠檬汁 15ml', '苏打水 补满', '冰块 适量']
+    }
+  },
+  3: {
+    type: 'bar',  // 酒馆探店
+    cover: 'https://images.unsplash.com/photo-1566417713940-fe7c737a9ef2?w=800&q=80',
+    images: [
+      'https://images.unsplash.com/photo-1566417713940-fe7c737a9ef2?w=800&q=80',
+      'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=800&q=80',
+      'https://images.unsplash.com/photo-1551024709-8f23befc6f87?w=800&q=80',
+    ],
+    tags: [
+      { text: '📍 NEON 霓虹酒馆', color: '#CCFF00', bg: 'rgba(204,255,0,0.15)', border: 'rgba(204,255,0,0.4)' },
+      { text: '🍸 探店打卡', color: '#FF5C00', bg: 'rgba(255,92,0,0.12)', border: 'rgba(255,92,0,0.3)' }
+    ],
+    author: { name: '夜行侠', avatar: 'avatars/avatar-12.svg', time: '昨天' },
+    title: '探店｜深圳最美霓虹酒吧打卡',
+    body: '藏在科技园附近的一家宝藏酒吧，门口只有一盏绿色霓虹灯，低调到不行。\n\n进去之后完全是另一个世界——整面墙的霓虹管，每隔几分钟变换一次颜色，赛博朋克感拉满。调酒师是个话不多的小哥，但每一杯酒都像是在讲故事。\n\n强烈推荐他们家的「赛博朋克孟婆汤」，紫罗兰利口酒加荔枝蒸馏酒，颜色是梦幻的紫蓝色，喝下去有种奇妙的甜，然后是淡淡的花香。\n\n周末去的话建议提前订位，人很多！',
+    likes: 876, comments: 134,
+    bar: {
+      name: 'NEON · 霓虹酒馆',
+      address: '深圳市南山区粤海街道科技园路88号',
+      distance: '0.8km',
+      hours: '每日 20:00 - 次日 03:00',
+      phone: '0755-8888-8888',
+      tags: ['精调鸡尾酒', '现场DJ', '霓虹风格', '网红打卡'],
+      rating: 4.9,
+      price: '人均 ¥180'
+    }
+  },
+  4: {
+    type: 'recipe',
+    cover: 'https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?w=800&q=80',
+    tags: [{ text: '限时优惠', color: '#FF5C00', bg: 'rgba(255,92,0,0.15)', border: 'rgba(255,92,0,0.4)' }],
+    author: { name: '红酒日记', avatar: 'avatars/avatar-15.svg', time: '3天前' },
+    title: '失眠夜 一杯热红酒暖心',
+    body: '冬天失眠的时候，我最喜欢做一杯热红酒。\n\n不需要很贵的酒，超市买的普通干红就够了。加上肉桂棒、丁香、橙皮和蜂蜜，小火慢慢加热，整个房间都会飘着香料的味道。\n\n喝下去暖暖的，比任何安眠药都管用。',
+    likes: 267, comments: 56,
+    recipe: {
+      name: '冬日热红酒',
+      emoji: '🍷',
+      color1: '#8b0000', color2: '#cc2200',
+      ingredients: ['干红葡萄酒 200ml', '蜂蜜 20ml', '肉桂棒 1根', '丁香 3颗', '橙皮 适量']
+    }
+  },
+  5: {
+    type: 'recipe',
+    cover: 'https://images.unsplash.com/photo-1497534446932-c925b458314e?w=800&q=80',
+    tags: [],
+    author: { name: '粉色泡泡', avatar: 'avatars/avatar-20.svg', time: '1周前' },
+    title: '粉红泡泡 草莓莫吉托',
+    body: '夏天最爱的一款酒，做法超简单！\n\n新鲜草莓捣碎，加薄荷叶、青柠汁、白朗姆酒，最后倒满苏打水，放几颗完整草莓装饰。\n\n颜色粉粉的，拍照超好看，喝起来清爽又微甜，朋友聚会必备！',
+    likes: 189, comments: 31,
+    recipe: {
+      name: '草莓莫吉托',
+      emoji: '🍓',
+      color1: '#cc0055', color2: '#ff6699',
+      ingredients: ['白朗姆酒 45ml', '新鲜草莓 5颗', '青柠汁 20ml', '薄荷叶 8片', '苏打水 补满', '冰块 适量']
+    }
+  },
+  6: {
+    type: 'general',  // 普通帖子
+    cover: 'https://images.unsplash.com/photo-1535958636474-b021ee887b13?w=800&q=80',
+    tags: [{ text: '#精酿', color: '#FFD600', bg: 'rgba(255,214,0,0.1)', border: 'transparent' }],
+    author: { name: '麦芽先生', avatar: 'avatars/avatar-25.svg', time: '2周前' },
+    title: '精酿啤酒入门指南 🍺',
+    body: '很多人觉得精酿很贵、很难懂，其实入门很简单。\n\n先从风格开始了解：\n\n🍺 IPA（印度淡色艾尔）：苦味明显，有花香和果香，适合喜欢有层次感的人。\n\n🍺 小麦啤酒：口感柔和，带有香蕉和丁香的香气，适合入门。\n\n🍺 世涛（Stout）：深色，有咖啡和巧克力的味道，适合喜欢浓郁口感的人。\n\n建议从小麦啤酒开始，慢慢探索自己的口味偏好。',
+    likes: 143, comments: 27
+  }
+}
+
+// ============================================================
+// 工具函数
+// ============================================================
+function parseIngredientRatio(ing) {
+  const m = ing.match(/(\d+(?:\.\d+)?)\s*(?:ml|oz|cl|g)/i)
+  return m ? parseFloat(m[1]) : null
+}
+
+function calcRatios(ingredients) {
+  const TOTAL = 300
+  const nums = ingredients.map(parseIngredientRatio)
+  const knownSum = nums.reduce((s, n) => s + (n || 0), 0)
+  const unknownCount = nums.filter(n => n === null).length
+  const remaining = Math.max(TOTAL - knownSum, 0)
+  const unknownVal = unknownCount > 0 ? remaining / unknownCount : 0
+  const vals = nums.map(n => n !== null ? n : unknownVal)
+  const total = vals.reduce((s, v) => s + v, 0) || 1
+  return vals.map(v => Math.max(3, Math.round(v / total * 100)))
+}
+
+// ============================================================
+// 渲染配方卡片（可折叠）
+// ============================================================
+function renderRecipeCard(recipe) {
+  const colors = ['#7B2FFF','#FF5C00','#CCFF00','#FF6B9D','#00FFB2','#FFD600']
+  const ratios = calcRatios(recipe.ingredients)
+
+  const tags = recipe.ingredients.map((ing, i) =>
+    `<span style="display:inline-flex;align-items:center;gap:5px;
+      background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);
+      border-radius:999px;padding:5px 12px;font-size:12px;color:rgba(255,255,255,0.85);margin:3px;">
+      <span style="width:7px;height:7px;border-radius:50%;background:${colors[i%colors.length]};display:inline-block;flex-shrink:0;"></span>${ing}
+    </span>`
+  ).join('')
+
+  const barSegs = recipe.ingredients.map((_, i) =>
+    `<div style="width:${ratios[i]}%;background:${colors[i%colors.length]};height:100%;"></div>`
+  ).join('')
+
+  const widget = document.getElementById('special-widget')
+  widget.innerHTML = `
+    <div class="recipe-card-wrap" style="margin-bottom:20px;">
+      <div style="font-size:11px;color:rgba(255,255,255,0.35);letter-spacing:1.5px;margin-bottom:10px;text-transform:uppercase;">✦ 配方卡片</div>
+
+      <!-- 展开态（默认） -->
+      <div class="card-expanded" style="
+        border-radius:20px;overflow:hidden;
+        background:rgba(255,255,255,0.06);
+        border:1px solid rgba(255,255,255,0.12);
+        backdrop-filter:blur(14px);
+      ">
+        <!-- 顶部色带 -->
+        <div style="height:3px;background:linear-gradient(90deg,${recipe.color1},${recipe.color2});"></div>
+        <div style="padding:16px;">
+          <!-- 酒名 -->
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+            <span style="font-size:28px;">${recipe.emoji}</span>
+            <div>
+              <div style="font-size:17px;font-weight:900;color:#fff;">${recipe.name}</div>
+              <div style="font-size:11px;color:rgba(255,255,255,0.4);margin-top:2px;">点击收起 ‹</div>
+            </div>
+            <button onclick="toggleCard(this)" style="
+              margin-left:auto;background:rgba(255,255,255,0.06);
+              border:1px solid rgba(255,255,255,0.12);border-radius:999px;
+              padding:4px 10px;color:rgba(255,255,255,0.4);font-size:12px;cursor:pointer;">收起</button>
+          </div>
+          <!-- 色条 -->
+          <div style="font-size:10px;color:rgba(255,255,255,0.3);letter-spacing:1.5px;margin-bottom:6px;">RECIPE</div>
+          <div style="display:flex;height:6px;border-radius:3px;overflow:hidden;margin-bottom:10px;">${barSegs}</div>
+          <!-- 材料标签 -->
+          <div style="line-height:2.2;">${tags}</div>
+        </div>
+      </div>
+
+      <!-- 折叠态（默认隐藏） -->
+      <div class="card-collapsed" style="display:none;
+        border-radius:16px;padding:14px 16px;cursor:pointer;
+        background:rgba(255,255,255,0.06);
+        border:1px solid rgba(255,255,255,0.12);
+      " onclick="toggleCard(this)">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-size:22px;">${recipe.emoji}</span>
+          <div style="flex:1;">
+            <div style="font-size:15px;font-weight:900;color:#fff;">${recipe.name}</div>
+            <div style="font-size:11px;color:rgba(204,255,0,0.7);margin-top:1px;">点击展开配方 ›</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `
+}
+
+function toggleCard(btn) {
+  const wrap = btn.closest('.recipe-card-wrap')
+  const expanded = wrap.querySelector('.card-expanded')
+  const collapsed = wrap.querySelector('.card-collapsed')
+  const isOpen = expanded.style.display !== 'none'
+  expanded.style.display = isOpen ? 'none' : 'block'
+  collapsed.style.display = isOpen ? 'block' : 'none'
+}
+
+// ============================================================
+// 渲染酒馆组件
+// ============================================================
+function renderBarWidget(bar) {
+  const stars = '★'.repeat(Math.floor(bar.rating)) + (bar.rating % 1 >= 0.5 ? '½' : '')
+  const tagHtml = bar.tags.map(t =>
+    `<span style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);border-radius:999px;padding:3px 10px;font-size:11px;color:rgba(255,255,255,0.7);">${t}</span>`
+  ).join('')
+
+  document.getElementById('special-widget').innerHTML = `
+    <div style="margin-bottom:20px;">
+      <div style="font-size:11px;color:rgba(255,255,255,0.35);letter-spacing:1.5px;margin-bottom:10px;text-transform:uppercase;">✦ 酒馆信息</div>
+      <div style="
+        border-radius:20px;overflow:hidden;
+        background:rgba(255,255,255,0.06);
+        border:1px solid rgba(255,255,255,0.12);
+        backdrop-filter:blur(14px);
+      ">
+        <!-- 地图占位 -->
+        <div style="
+          height:120px;
+          background:linear-gradient(135deg,rgba(3,0,80,0.8),rgba(0,40,100,0.8));
+          display:flex;align-items:center;justify-content:center;
+          position:relative;overflow:hidden;
+        ">
+          <div style="position:absolute;inset:0;opacity:0.3;background:url('https://api.mapbox.com/styles/v1/mapbox/dark-v11/static/121.47,31.23,14,0/400x120?access_token=pk.placeholder') center/cover;"></div>
+          <div style="
+            width:44px;height:44px;border-radius:50%;
+            background:rgba(204,255,0,0.2);border:2px solid #CCFF00;
+            display:flex;align-items:center;justify-content:center;
+            box-shadow:0 0 20px rgba(204,255,0,0.4);
+            font-size:20px;position:relative;z-index:1;
+          ">📍</div>
+        </div>
+
+        <div style="padding:16px;">
+          <!-- 名称 + 评分 -->
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px;">
+            <div>
+              <div style="font-size:16px;font-weight:900;color:#fff;">${bar.name}</div>
+              <div style="font-size:12px;color:rgba(255,255,255,0.4);margin-top:2px;">${bar.price}</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:14px;color:#FFD600;letter-spacing:1px;">${stars}</div>
+              <div style="font-size:12px;color:rgba(255,255,255,0.4);">${bar.rating}</div>
+            </div>
+          </div>
+
+          <!-- 标签 -->
+          <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px;">${tagHtml}</div>
+
+          <!-- 详细信息 -->
+          <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
+            <div style="display:flex;align-items:flex-start;gap:8px;">
+              <span style="font-size:14px;flex-shrink:0;">📍</span>
+              <span style="font-size:13px;color:rgba(255,255,255,0.65);line-height:1.5;">${bar.address}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span style="font-size:14px;">🕐</span>
+              <span style="font-size:13px;color:rgba(255,255,255,0.65);">${bar.hours}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span style="font-size:14px;">📞</span>
+              <span style="font-size:13px;color:rgba(255,255,255,0.65);">${bar.phone}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span style="font-size:14px;">🚶</span>
+              <span style="font-size:13px;color:rgba(204,255,0,0.8);font-weight:600;">距你 ${bar.distance}</span>
+            </div>
+          </div>
+
+          <!-- 操作按钮 -->
+          <div style="display:flex;gap:8px;">
+            <button style="
+              flex:1;height:42px;border-radius:12px;border:none;cursor:pointer;
+              background:#CCFF00;color:#000;font-size:13px;font-weight:800;
+              display:flex;align-items:center;justify-content:center;gap:5px;
+            ">🗺️ 导航前往</button>
+            <button style="
+              flex:1;height:42px;border-radius:12px;cursor:pointer;
+              background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.15);
+              color:#fff;font-size:13px;font-weight:600;
+              display:flex;align-items:center;justify-content:center;gap:5px;
+            ">📞 立即预约</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `
+}
+
+// ============================================================
+// 渲染活动组件
+// ============================================================
+function renderEventWidget(event) {
+  document.getElementById('special-widget').innerHTML = `
+    <div style="margin-bottom:20px;">
+      <div style="font-size:11px;color:rgba(255,255,255,0.35);letter-spacing:1.5px;margin-bottom:10px;text-transform:uppercase;">✦ 相关活动</div>
+      <div style="
+        border-radius:20px;overflow:hidden;
+        background:linear-gradient(135deg,rgba(123,47,255,0.15),rgba(255,92,0,0.1));
+        border:1px solid rgba(123,47,255,0.3);
+        backdrop-filter:blur(14px);
+        cursor:pointer;
+      " onclick="location.href='${event.link}'">
+        <div style="height:3px;background:linear-gradient(90deg,#7B2FFF,#FF5C00);"></div>
+        <div style="padding:16px;">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+            <span style="font-size:28px;">${event.emoji}</span>
+            <div style="flex:1;">
+              <div style="font-size:15px;font-weight:900;color:#fff;">${event.name}</div>
+              <div style="font-size:11px;color:rgba(255,92,0,0.8);margin-top:2px;">${event.date}</div>
+            </div>
+            <span style="font-size:18px;color:rgba(255,255,255,0.3);">›</span>
+          </div>
+          <div style="font-size:13px;color:rgba(255,255,255,0.6);line-height:1.6;margin-bottom:12px;">${event.desc}</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <span style="
+              background:rgba(255,92,0,0.15);border:1px solid rgba(255,92,0,0.4);
+              border-radius:999px;padding:4px 12px;font-size:11px;color:#FF5C00;font-weight:700;
+            ">${event.status}</span>
+            <span style="font-size:12px;color:rgba(255,255,255,0.4);">点击查看详情 →</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  `
+}
+
+// ============================================================
+// 渲染评论
+// ============================================================
+function renderComments(count) {
+  const mockComments = [
+    { avatar: 'avatars/avatar-10.svg', name: '微醺少女', time: '1小时前', text: '太好喝了！！按照这个配方做了，颜色超美✨', likes: 24 },
+    { avatar: 'avatars/avatar-33.svg', name: '深夜调酒师', time: '3小时前', text: '专业认证，这个配方比例很到位，伏特加的量刚好不会太烈', likes: 18 },
+    { avatar: 'avatars/avatar-6.svg', name: '酒精过敏但爱喝', time: '昨天', text: '可以用无酒精版本代替吗？想给不喝酒的朋友做', likes: 7 },
+    { avatar: 'avatars/avatar-7.svg', name: '夜猫子', time: '2天前', text: '收藏了！下次聚会一定试试', likes: 12 },
+  ]
+
+  document.getElementById('comment-num').textContent = count
+  const list = document.getElementById('comments-list')
+  list.innerHTML = mockComments.map(c => `
+    <div class="comment-item">
+      <img src="${c.avatar}" style="width:36px;height:36px;border-radius:50%;flex-shrink:0;" />
+      <div style="flex:1;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+          <span style="font-size:13px;font-weight:600;color:#fff;">${c.name}</span>
+          <span style="font-size:11px;color:rgba(255,255,255,0.3);">${c.time}</span>
+        </div>
+        <p style="font-size:13px;color:rgba(255,255,255,0.7);line-height:1.6;margin:0 0 6px;">${c.text}</p>
+        <div style="display:flex;align-items:center;gap:4px;cursor:pointer;">
+          <span style="font-size:12px;color:rgba(255,255,255,0.3);">🤍 ${c.likes}</span>
+        </div>
+      </div>
+    </div>
+  `).join('')
+}
+
+// ============================================================
+// 点赞
+// ============================================================
+let liked = false
+function toggleLike() {
+  liked = !liked
+  const icon = document.getElementById('like-icon')
+  const btnIcon = document.getElementById('btn-like')
+  const count = document.getElementById('like-count')
+  const base = parseInt(count.dataset.base)
+  icon.textContent = liked ? '❤️' : '🤍'
+  btnIcon.textContent = liked ? '❤️' : '🤍'
+  count.textContent = liked ? base + 1 : base
+
+  // 同步到 localStorage userLikes
+  const postId = new URLSearchParams(location.search).get('id')
+  const likes = JSON.parse(localStorage.getItem('userLikes') || '[]')
+  if (liked) {
+    // 加入点赞列表（避免重复）
+    if (!likes.find(p => p.id == postId)) {
+      const post = posts[postId]
+      if (post) {
+        likes.unshift({
+          id: postId,
+          title: post.title,
+          content: post.body,
+          cover: post.cover,
+          author: post.author,
+          time: post.author?.time || '',
+          likes: base + 1,
+        })
+        localStorage.setItem('userLikes', JSON.stringify(likes.slice(0, 50)))
+      }
+    }
+  } else {
+    // 取消点赞，从列表移除
+    const idx = likes.findIndex(p => p.id == postId)
+    if (idx >= 0) {
+      likes.splice(idx, 1)
+      localStorage.setItem('userLikes', JSON.stringify(likes))
+    }
+  }
+}
+
+// ============================================================
+// 初始化页面
+// ============================================================
+function init() {
+  const params = new URLSearchParams(location.search)
+  const id = parseInt(params.get('id')) || 1
+  const post = POSTS[id]
+  if (!post) return
+
+  // 封面（支持多图轮播）
+  const coverWrap = document.getElementById('cover-wrap')
+  const coverImg = document.getElementById('cover-img')
+  const images = post.images || [post.cover]
+  coverImg.src = images[0]
+
+  if (images.length > 1) {
+    let cur = 0
+    // 图片计数角标
+    const counter = document.createElement('div')
+    counter.id = 'img-counter'
+    counter.style.cssText = 'position:absolute;top:60px;right:14px;background:rgba(0,0,0,0.5);backdrop-filter:blur(8px);border-radius:999px;padding:3px 10px;font-size:11px;font-weight:700;color:#fff;z-index:5;'
+    counter.textContent = `1 / ${images.length}`
+    coverWrap.appendChild(counter)
+    // 轮播指示点
+    const dotsWrap = document.createElement('div')
+    dotsWrap.style.cssText = 'position:absolute;bottom:52px;left:50%;transform:translateX(-50%);display:flex;gap:5px;z-index:5;'
+    images.forEach((_, i) => {
+      const d = document.createElement('div')
+      d.style.cssText = `width:${i===0?'18px':'6px'};height:6px;border-radius:3px;transition:all .2s;background:${i===0?'#CCFF00':'rgba(255,255,255,0.35)'};${i===0?'box-shadow:0 0 6px #CCFF00;':''}`
+      dotsWrap.appendChild(d)
+    })
+    coverWrap.appendChild(dotsWrap)
+    // 点击切换
+    coverImg.style.cursor = 'pointer'
+    coverImg.onclick = () => {
+      cur = (cur + 1) % images.length
+      coverImg.src = images[cur]
+      counter.textContent = `${cur + 1} / ${images.length}`
+      dotsWrap.querySelectorAll('div').forEach((d, i) => {
+        d.style.width = i === cur ? '18px' : '6px'
+        d.style.background = i === cur ? '#CCFF00' : 'rgba(255,255,255,0.35)'
+        d.style.boxShadow = i === cur ? '0 0 6px #CCFF00' : ''
+      })
+    }
+  }
+
+  document.title = post.title + ' · 喝了吗'
+
+  // 标签
+  const tagsEl = document.getElementById('cover-tags')
+  tagsEl.innerHTML = post.tags.map(t =>
+    `<span style="background:${t.bg};border:1px solid ${t.border};border-radius:999px;padding:3px 10px;font-size:11px;color:${t.color};font-weight:700;">${t.text}</span>`
+  ).join('')
+
+  // 作者
+  document.getElementById('author-avatar').src = post.author.avatar
+  document.getElementById('author-name').textContent = post.author.name
+  document.getElementById('post-time').textContent = post.author.time
+
+  // 内容
+  document.getElementById('post-title').textContent = post.title
+  document.getElementById('post-body').innerHTML = post.body.replace(/\n/g, '<br>')
+
+  // 互动数据
+  const likeCount = document.getElementById('like-count')
+  likeCount.textContent = post.likes
+  likeCount.dataset.base = post.likes
+  document.getElementById('comment-count').textContent = post.comments
+
+  // 特殊组件
+  if (post.type === 'recipe' && post.recipe) renderRecipeCard(post.recipe)
+  else if (post.type === 'bar' && post.bar) renderBarWidget(post.bar)
+  else if (post.type === 'event' && post.event) renderEventWidget(post.event)
+
+  // 评论
+  renderComments(post.comments)
+}
+
+init()
+</script>
+</body>
+</html>

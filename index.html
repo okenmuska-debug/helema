@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>喝了吗 · 首页</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="db.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            neon:   '#CCFF00',
+            orange: '#FF5C00',
+            yellow: '#FFD600',
+            acid:   '#00FFB2',
+          },
+          fontFamily: {
+            sans: ['"PingFang SC"', '"Helvetica Neue"', 'Arial', 'sans-serif'],
+          },
+        },
+      },
+    }
+  </script>
+  <style>
+    /* 全局滚动条隐藏 */
+    ::-webkit-scrollbar { display: none; }
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+
+    /* 页面背景渐变 */
+    body {
+      background: linear-gradient(180deg, #03001B 27%, #030066 100%);
+      min-height: 100vh;
+      color: #fff;
+      font-family: "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+      max-width: 430px;
+      margin: 0 auto;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* 毛玻璃卡片 */
+    .glass {
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 16px;
+    }
+
+    /* 荧光边框卡片 */
+    .glass-neon {
+      background: rgba(255,255,255,0.04);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(204,255,0,0.25);
+      border-radius: 16px;
+    }
+
+    /* 数字特粗字体 */
+    .num-bold {
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -4px;
+      line-height: 1;
+    }
+
+    /* 荧光文字发光（仅 tab 激活态保留，通过 filter: drop-shadow 实现） */
+
+    /* 按钮悬停 */
+    .btn-neon {
+      background: #CCFF00;
+      color: #0a0a0a;
+      font-weight: 800;
+      border-radius: 999px;
+      transition: box-shadow .2s, transform .15s;
+    }
+    .btn-neon:hover {
+      box-shadow: 0 0 18px #CCFF0088;
+      transform: scale(1.03);
+    }
+    .btn-neon:active { transform: scale(0.97); }
+
+    /* 瀑布流 */
+    .masonry {
+      columns: 2;
+      column-gap: 10px;
+    }
+    .masonry-item {
+      break-inside: avoid;
+      margin-bottom: 10px;
+    }
+
+    /* Tab 激活下划线 */
+    .tab-active {
+      color: #fff;
+      font-weight: 700;
+    }
+    .tab-active::after {
+      content: '';
+      display: block;
+      width: 20px;
+      height: 3px;
+      background: #CCFF00;
+      border-radius: 2px;
+      margin: 4px auto 0;
+      box-shadow: 0 0 8px #CCFF00;
+    }
+
+    /* 底部 tabbar 毛玻璃 */
+    .tabbar {
+      background: rgba(3,0,27,0.85);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 1px solid rgba(255,255,255,0.08);
+    }
+
+    /* 发布按钮光晕 */
+    .publish-glow {
+      box-shadow: 0 0 0 6px rgba(204,255,0,0.12), 0 0 24px rgba(204,255,0,0.3);
+    }
+
+    /* 卡片入场动画 */
+    @keyframes fadeUp {
+      from { opacity:0; transform:translateY(16px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+    .fade-up { animation: fadeUp .45s ease both; }
+    .fade-up-2 { animation: fadeUp .45s .1s ease both; }
+    .fade-up-3 { animation: fadeUp .45s .2s ease both; }
+
+    /* 脉冲红点 */
+    @keyframes pulse-dot {
+      0%,100% { transform: scale(1); opacity:1; }
+      50%      { transform: scale(1.4); opacity:.7; }
+    }
+    .pulse { animation: pulse-dot 1.4s ease-in-out infinite; }
+
+    /* 票据虚线 */
+    .ticket-dash {
+      border-top: 1.5px dashed rgba(255,255,255,0.25);
+    }
+
+    /* Banner slider 隐藏滚动条 */
+    #banner-slider::-webkit-scrollbar { display: none; }
+  </style>
+  <script src="https://mcp.figma.com/mcp/html-to-design/capture.js" async></script>
+  <script>
+    // 捕获前展开页面全高
+    window.addEventListener('load', () => {
+      document.documentElement.style.height = 'auto';
+      document.body.style.height = 'auto';
+      document.body.style.minHeight = document.body.scrollHeight + 'px';
+    });
+  </script>
+</head>
+<body class="pb-24">
+
+<!-- ============================================================
+     1. 顶部 Header
+     ============================================================ -->
+<header class="px-4 pt-12 pb-4 fade-up">
+
+  <!-- Slogan + 3D 插图 -->
+  <div class="flex items-start justify-between mb-5">
+    <!-- 错落排版 Slogan -->
+    <div>
+      <div class="flex items-baseline gap-2">
+        <span style="font-size:28px;font-weight:900;letter-spacing:-1px;color:#fff;">微醺不醉</span>
+        <span style="font-size:13px;color:rgba(255,255,255,.4);letter-spacing:2px;">STAY TIPSY</span>
+      </div>
+      <div class="flex items-center gap-2 mt-1">
+        <!-- 荧光绿强调线 -->
+        <span style="display:inline-block;width:28px;height:3px;background:#CCFF00;border-radius:2px;box-shadow:0 0 8px #CCFF00;"></span>
+        <span style="font-size:18px;font-weight:700;color:rgba(255,255,255,.85);letter-spacing:3px;">文化有味</span>
+      </div>
+      <!-- 副标语 -->
+      <p style="font-size:11px;color:rgba(255,255,255,.35);margin-top:6px;letter-spacing:1px;">相遇于微醺 · 共鸣于深夜</p>
+    </div>
+
+    <!-- 3D 啤酒碰杯插图（emoji 模拟） -->
+    <div style="position:relative;width:72px;height:72px;flex-shrink:0;">
+      <!-- 光晕背景 -->
+      <div style="position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,rgba(255,214,0,.25) 0%,transparent 70%);filter:blur(6px);"></div>
+      <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:42px;filter:drop-shadow(0 0 8px rgba(255,214,0,.6));">🍻</div>
+    </div>
+  </div>
+
+  <!-- 搜索框 -->
+  <div class="flex items-center gap-2" style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:0 6px 0 16px;height:46px;">
+    <span style="font-size:16px;flex-shrink:0;">🔍</span>
+    <input
+      type="text"
+      placeholder="搜索鸡尾酒特调 / 附近酒吧"
+      style="flex:1;background:transparent;border:none;outline:none;color:#fff;font-size:14px;"
+      class="placeholder-white/30"
+    />
+    <button class="btn-neon" style="padding:0 18px;height:34px;font-size:13px;flex-shrink:0;">搜索</button>
+  </div>
+</header>
+
+<!-- ============================================================
+     2. 全屏幻灯片 Banner
+     ============================================================ -->
+<section class="fade-up-2" style="padding:0 16px; margin-bottom:24px;">
+  <!-- 外层固定尺寸容器 -->
+  <div style="position:relative;border-radius:16px;overflow:hidden;height:160px;">
+
+    <!-- 滑动轨道：每张卡片 100% 宽，整屏吸附 -->
+    <div id="banner-slider" style="
+      display:flex;
+      overflow-x:auto;
+      scroll-snap-type:x mandatory;
+      -webkit-overflow-scrolling:touch;
+      scrollbar-width:none;
+      height:100%;
+    ">
+
+      <!-- ── Slide 1：趣味限定（广东限定，置顶） ── -->
+      <div onclick="location.href='event-detail-slipper.html'" style="
+        flex-shrink:0; width:100%; height:100%;
+        scroll-snap-align:start; cursor:pointer;
+        position:relative; overflow:hidden;
+        background:#0a1a0a;
+      ">
+        <!-- 海报背景图（100%透明度，最底层） -->
+        <div style="position:absolute;inset:0;background:url('最美拖鞋选举.png') center/cover no-repeat;opacity:1;z-index:0;"></div>
+        <!-- 深墨绿半透明蒙版，压暗海报同时统一色调 -->
+        <div style="position:absolute;inset:0;background:linear-gradient(125deg,rgba(5,20,5,0.78) 0%,rgba(8,30,8,0.72) 45%,rgba(5,15,5,0.80) 100%);z-index:1;"></div>
+        <div style="position:absolute;top:-30px;right:-20px;width:160px;height:160px;border-radius:50%;background:radial-gradient(circle,rgba(255,0,170,.16) 0%,transparent 65%);pointer-events:none;z-index:1;"></div>
+        <div style="position:absolute;bottom:-20px;left:20px;width:100px;height:100px;border-radius:50%;background:radial-gradient(circle,rgba(123,47,255,.22) 0%,transparent 65%);pointer-events:none;z-index:1;"></div>
+        <div style="position:absolute;right:-10px;top:50%;transform:translateY(-50%);font-size:110px;font-weight:900;color:rgba(255,255,255,.04);letter-spacing:-4px;pointer-events:none;line-height:1;z-index:1;">GD</div>
+        <div style="position:relative;z-index:2;padding:16px 18px;height:100%;display:flex;flex-direction:column;justify-content:space-between;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="background:linear-gradient(90deg,#FF00AA,#9B00FF);color:#fff;font-size:10px;font-weight:900;border-radius:5px;padding:3px 9px;letter-spacing:1px;">🔥 广东限定</span>
+            <span style="color:rgba(255,255,255,.4);font-size:11px;">本周六 20:00</span>
+            <span style="margin-left:auto;color:#FF69B4;font-size:11px;font-weight:800;text-shadow:0 0 10px rgba(255,105,180,.7);">火热报名中 🔥</span>
+          </div>
+          <div>
+            <div style="font-size:24px;font-weight:900;color:#fff;letter-spacing:-1px;line-height:1.1;">酒吧最美拖鞋选举</div>
+            <div style="font-size:11px;color:rgba(255,255,255,.5);margin-top:4px;">穿人字拖可获免费Shot，票选全场最Chill酒搭子</div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <div style="display:flex;align-items:stretch;">
+              <div style="background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.25);border-radius:8px 0 0 8px;padding:5px 11px;">
+                <span style="font-size:9px;color:rgba(255,255,255,.7);display:block;letter-spacing:1.5px;">TICKET</span>
+                <span style="font-size:17px;font-weight:900;color:#CCFF00;text-shadow:0 0 10px rgba(204,255,0,.7);">¥39</span>
+              </div>
+              <div style="width:1px;border-left:1.5px dashed rgba(255,255,255,.3);"></div>
+              <div style="background:rgba(0,0,0,0.35);border:1px solid rgba(255,255,255,0.2);border-left:none;border-radius:0 8px 8px 0;padding:5px 11px;display:flex;flex-direction:column;justify-content:center;">
+                <span style="font-size:9px;color:rgba(255,255,255,.6);">含指定</span>
+                <span style="font-size:10px;color:rgba(255,255,255,.7);">酒水1杯</span>
+              </div>
+            </div>
+            <button style="background:#CCFF00;color:#0a0a0a;font-weight:900;border:none;border-radius:999px;padding:0 18px;height:34px;font-size:12px;cursor:pointer;box-shadow:0 0 18px rgba(204,255,0,.5);letter-spacing:.5px;">我要报名 →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Slide 2：音乐派对 ── -->
+      <div onclick="location.href='event-detail.html'" style="
+        flex-shrink:0; width:100%; height:100%;
+        scroll-snap-align:start; cursor:pointer;
+        position:relative; overflow:hidden;
+        background:linear-gradient(125deg,#08002a 0%,#1a0055 45%,#2d0085 100%);
+      ">
+        <div style="position:absolute;top:-40px;right:-30px;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,rgba(204,255,0,.14) 0%,transparent 65%);pointer-events:none;"></div>
+        <div style="position:absolute;bottom:-30px;left:40px;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,rgba(255,92,0,.18) 0%,transparent 65%);pointer-events:none;"></div>
+        <div style="position:absolute;right:-10px;top:50%;transform:translateY(-50%);font-size:110px;font-weight:900;color:rgba(255,255,255,.04);letter-spacing:-6px;pointer-events:none;line-height:1;">VOL.4</div>
+        <div style="position:relative;z-index:1;padding:16px 18px;height:100%;display:flex;flex-direction:column;justify-content:space-between;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="background:#FFD600;color:#0a0a0a;font-size:10px;font-weight:900;border-radius:5px;padding:3px 9px;letter-spacing:1.5px;">LIVE EVENT</span>
+            <span style="color:rgba(255,255,255,.4);font-size:11px;">本周五 22:00</span>
+            <span style="margin-left:auto;color:#CCFF00;font-size:11px;font-weight:800;text-shadow:0 0 10px #CCFF00;">还剩 3 天 ⚡</span>
+          </div>
+          <div>
+            <div style="font-size:24px;font-weight:900;color:#fff;letter-spacing:-1px;line-height:1.1;">酒精疗养院</div>
+            <div style="font-size:11px;color:rgba(255,255,255,.5);margin-top:4px;">深夜电音 × 特调无限畅饮 × 酒搭子社交</div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <div style="display:flex;align-items:stretch;">
+              <div style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:8px 0 0 8px;padding:5px 11px;">
+                <span style="font-size:9px;color:rgba(255,255,255,.45);display:block;letter-spacing:1.5px;">TICKET</span>
+                <span style="font-size:17px;font-weight:900;color:#FFD600;text-shadow:0 0 10px rgba(255,214,0,.7);">¥88</span>
+              </div>
+              <div style="width:1px;border-left:1.5px dashed rgba(255,255,255,.2);"></div>
+              <div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-left:none;border-radius:0 8px 8px 0;padding:5px 11px;display:flex;flex-direction:column;justify-content:center;">
+                <span style="font-size:9px;color:rgba(255,255,255,.35);">早鸟价</span>
+                <span style="font-size:11px;color:rgba(255,255,255,.35);text-decoration:line-through;">¥128</span>
+              </div>
+            </div>
+            <button style="background:#CCFF00;color:#0a0a0a;font-weight:900;border:none;border-radius:999px;padding:0 18px;height:34px;font-size:12px;cursor:pointer;box-shadow:0 0 18px rgba(204,255,0,.5);letter-spacing:.5px;">立即抢票 →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Slide 3：城市探索 ── -->
+      <div style="
+        flex-shrink:0; width:100%; height:100%;
+        scroll-snap-align:start; cursor:pointer;
+        position:relative; overflow:hidden;
+        background:linear-gradient(125deg,#001a10 0%,#002a20 45%,#001510 100%);
+      ">
+        <div style="position:absolute;top:-30px;right:-20px;width:160px;height:160px;border-radius:50%;background:radial-gradient(circle,rgba(255,92,0,.18) 0%,transparent 65%);pointer-events:none;"></div>
+        <div style="position:absolute;bottom:-20px;left:20px;width:100px;height:100px;border-radius:50%;background:radial-gradient(circle,rgba(0,255,120,.12) 0%,transparent 65%);pointer-events:none;"></div>
+        <div style="position:absolute;right:-10px;top:50%;transform:translateY(-50%);font-size:110px;font-weight:900;color:rgba(255,255,255,.04);letter-spacing:-4px;pointer-events:none;line-height:1;">MAP</div>
+        <div style="position:relative;z-index:1;padding:16px 18px;height:100%;display:flex;flex-direction:column;justify-content:space-between;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="background:#FF5C00;color:#fff;font-size:10px;font-weight:900;border-radius:5px;padding:3px 9px;letter-spacing:1px;">CITY WALK</span>
+            <span style="color:rgba(255,255,255,.4);font-size:11px;">全天有效</span>
+            <span style="margin-left:auto;color:#FF5C00;font-size:11px;font-weight:800;text-shadow:0 0 10px rgba(255,92,0,.7);">集章换大奖 🗺️</span>
+          </div>
+          <div>
+            <div style="font-size:24px;font-weight:900;color:#fff;letter-spacing:-1px;line-height:1.1;">寻宝·酒鬼地图</div>
+            <div style="font-size:11px;color:rgba(255,255,255,.5);margin-top:4px;">一晚打卡5家隐秘酒吧，解锁城市微醺彩蛋</div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <div style="display:flex;align-items:stretch;">
+              <div style="background:rgba(255,255,255,.08);border:1px solid rgba(255,92,0,.35);border-radius:8px 0 0 8px;padding:5px 11px;">
+                <span style="font-size:9px;color:rgba(255,255,255,.45);display:block;letter-spacing:1.5px;">ENTRY</span>
+                <span style="font-size:17px;font-weight:900;color:#FF5C00;text-shadow:0 0 10px rgba(255,92,0,.6);">免费</span>
+              </div>
+              <div style="width:1px;border-left:1.5px dashed rgba(255,255,255,.2);"></div>
+              <div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-left:none;border-radius:0 8px 8px 0;padding:5px 11px;display:flex;flex-direction:column;justify-content:center;">
+                <span style="font-size:9px;color:rgba(255,255,255,.35);">需要</span>
+                <span style="font-size:10px;color:rgba(255,255,255,.4);">实名认证</span>
+              </div>
+            </div>
+            <button style="background:#FF5C00;color:#fff;font-weight:900;border:none;border-radius:999px;padding:0 18px;height:34px;font-size:12px;cursor:pointer;letter-spacing:.5px;">去探索 →</button>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /slider -->
+
+    <!-- 指示点（悬浮在卡片右下角） -->
+    <div style="position:absolute;bottom:10px;right:14px;display:flex;gap:5px;align-items:center;z-index:10;">
+      <div id="dot-0" style="height:6px;border-radius:3px;background:#CCFF00;box-shadow:0 0 8px #CCFF00;transition:all .3s;width:18px;"></div>
+      <div id="dot-1" style="height:6px;width:6px;border-radius:3px;background:rgba(255,255,255,.3);transition:all .3s;"></div>
+      <div id="dot-2" style="height:6px;width:6px;border-radius:3px;background:rgba(255,255,255,.3);transition:all .3s;"></div>
+    </div>
+
+  </div><!-- /outer -->
+</section>
+
+<script>
+(function(){
+  const slider = document.getElementById('banner-slider')
+  const dots   = [document.getElementById('dot-0'), document.getElementById('dot-1'), document.getElementById('dot-2')]
+
+  function updateDots() {
+    const idx = Math.round(slider.scrollLeft / slider.clientWidth)
+    dots.forEach((d, i) => {
+      const active = i === idx
+      d.style.width      = active ? '18px' : '6px'
+      d.style.background = active ? '#CCFF00' : 'rgba(255,255,255,.3)'
+      d.style.boxShadow  = active ? '0 0 8px #CCFF00' : 'none'
+    })
+  }
+
+  slider.addEventListener('scroll', updateDots, { passive: true })
+  updateDots()
+
+  // 鼠标滚轮切换卡片
+  slider.addEventListener('wheel', e => {
+    e.preventDefault()
+    const total = slider.children.length
+    const current = Math.round(slider.scrollLeft / slider.clientWidth)
+    const next = e.deltaY > 0
+      ? Math.min(current + 1, total - 1)
+      : Math.max(current - 1, 0)
+    slider.scrollTo({ left: next * slider.clientWidth, behavior: 'smooth' })
+  }, { passive: false })
+})()
+
+// 微醺日历：实时日期
+;(function(){
+  function setCalDay() {
+    const day = new Date().getDate()
+    const el = document.getElementById('cal-day')
+    if (el) el.textContent = day
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', setCalDay)
+  } else {
+    setCalDay()
+  }
+})()
+</script>
+
+<script>
+// 读取帖子（优先云端，降级本地）
+;(function loadUserPosts() {
+  async function run() {
+    const grid = document.getElementById('masonry-grid')
+    if (!grid) return
+
+    let posts = []
+
+    // 优先从云端读取
+    try {
+      const cloudPosts = await fetchPosts(50)
+      posts = cloudPosts.map(p => ({
+        id: p.id,
+        title: p.title,
+        content: p.content,
+        media: p.media || [],
+        tags: p.tags || [],
+        location: p.location,
+        likes: p.likes || 0,
+        time: formatTime(p.created_at),
+        author: {
+          name: p.users?.name || '微醺用户',
+          avatar: p.users?.avatar || 'avatars/avatar-33.svg'
+        },
+        fromCloud: true
+      }))
+    } catch (e) {
+      console.warn('云端读取失败，使用本地:', e)
+      // 降级到 localStorage
+      posts = JSON.parse(localStorage.getItem('userPosts') || '[]')
+    }
+
+    if (!posts.length) return
+
+    posts.forEach(post => {
+      const card = document.createElement('div')
+      card.className = 'masonry-item glass'
+      card.style.cssText = 'overflow:hidden;cursor:pointer;border:1px solid rgba(204,255,0,0.2);'
+
+      const coverHtml = post.media && post.media.length > 0
+        ? `<img src="${post.media[0]}" style="width:100%;height:140px;object-fit:cover;display:block;" />`
+        : `<div style="width:100%;height:80px;background:linear-gradient(135deg,rgba(204,255,0,0.15),rgba(123,47,255,0.15));display:flex;align-items:center;justify-content:center;font-size:32px;">🍹</div>`
+
+      const tagsHtml = (post.tags || []).map(t =>
+        `<span style="background:rgba(204,255,0,0.1);border:1px solid rgba(204,255,0,0.25);border-radius:4px;padding:2px 6px;font-size:10px;color:#CCFF00;">${t.value || t}</span>`
+      ).join('')
+
+      card.innerHTML = `
+        ${coverHtml}
+        <div style="padding:10px;">
+          ${tagsHtml ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;">${tagsHtml}</div>` : ''}
+          ${post.title ? `<p style="font-size:14px;font-weight:800;color:#fff;margin:0 0 4px;line-height:1.3;">${post.title}</p>` : ''}
+          <p style="font-size:13px;color:rgba(255,255,255,0.6);line-height:1.4;margin-bottom:8px;
+            display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">
+            ${post.content || ''}
+          </p>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <img src="${post.author?.avatar || 'avatars/avatar-33.svg'}"
+              style="width:20px;height:20px;border-radius:50%;" />
+            <span style="font-size:11px;color:rgba(255,255,255,.45);">${post.author?.name || '我'}</span>
+            ${post.location ? `<span style="font-size:10px;color:rgba(255,255,255,.3);">📍 ${post.location}</span>` : ''}
+            <span style="margin-left:auto;font-size:11px;color:rgba(255,255,255,.35);">🤍 ${post.likes || 0}</span>
+          </div>
+        </div>
+      `
+      card.onclick = () => {
+        sessionStorage.setItem('userPostDetail', JSON.stringify(post))
+        location.href = 'user-post-detail.html'
+      }
+      grid.insertBefore(card, grid.firstChild)
+    })
+  }
+
+  function formatTime(isoStr) {
+    if (!isoStr) return '刚刚'
+    const diff = Date.now() - new Date(isoStr).getTime()
+    const m = Math.floor(diff / 60000)
+    if (m < 1) return '刚刚'
+    if (m < 60) return `${m}分钟前`
+    const h = Math.floor(m / 60)
+    if (h < 24) return `${h}小时前`
+    return `${Math.floor(h / 24)}天前`
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', run)
+  } else {
+    run()
+  }
+})()
+</script>
+
+<!-- ============================================================
+     3. 核心功能金刚区 (1左2右 Grid)
+     ============================================================ -->
+<section class="px-4 fade-up-3" style="margin-bottom:24px;">
+  <div style="display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto;gap:10px;align-items:stretch;">
+
+    <!-- 左侧：饮酒日历（跨两行） -->
+    <div onclick="location.href='calendar.html'" style="
+      grid-row:1/3;
+      border-radius:20px;overflow:hidden;
+      display:flex;flex-direction:column;
+      cursor:pointer;
+      box-shadow:0 12px 40px rgba(0,0,0,0.7);
+    ">
+      <div style="background:#FFD600;padding:10px 12px 8px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
+        <div style="font-size:15px;font-weight:900;color:#111;">饮酒日历</div>
+        <span style="font-size:20px;">🏅</span>
+      </div>
+      <div style="flex:1;background:#0D0B2E;padding:8px 10px 0;position:relative;overflow:hidden;min-height:160px;">
+        <div style="display:flex;gap:5px;position:relative;z-index:3;">
+          <div style="flex:1;background:rgba(255,59,48,0.25);border-radius:8px;padding:5px 8px;display:flex;align-items:center;gap:5px;">
+            <span style="width:16px;height:16px;border-radius:50%;background:#FF3B30;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:900;color:#fff;flex-shrink:0;">忌</span>
+            <span style="font-size:12px;font-weight:700;color:#fff;white-space:nowrap;">大醉</span>
+          </div>
+          <div style="flex:1;background:rgba(52,199,89,0.25);border-radius:8px;padding:5px 8px;display:flex;align-items:center;gap:5px;">
+            <span style="width:16px;height:16px;border-radius:50%;background:#34C759;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:900;color:#fff;flex-shrink:0;">宜</span>
+            <span style="font-size:12px;font-weight:700;color:#fff;white-space:nowrap;">鸡尾酒 ✓</span>
+          </div>
+        </div>
+        <div id="cal-day" style="position:absolute;top:62%;left:50%;transform:translate(-50%,-50%);font-size:120px;font-weight:900;color:rgba(255,255,255,0.55);pointer-events:none;white-space:nowrap;line-height:1;letter-spacing:-6px;z-index:1;"></div>
+        <div style="position:absolute;top:62%;left:50%;transform:translate(-50%,-80%);z-index:2;pointer-events:none;">
+          <span style="font-size:72px;line-height:1;filter:drop-shadow(0 4px 20px rgba(255,140,0,0.9));">🍹</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右上：情绪调酒 -->
+    <div class="glass" onclick="window.parent.postMessage({action:'switchPage',index:5},'*')" style="
+      padding:12px;cursor:pointer;border-radius:20px;
+      box-shadow:0 8px 24px rgba(0,0,0,0.5);
+    ">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:6px;">
+        <div style="font-size:14px;font-weight:900;color:#fff;">情绪调酒</div>
+        <div style="width:34px;height:34px;border-radius:10px;flex-shrink:0;background:linear-gradient(135deg,#7B2FFF,#FF5C00);display:flex;align-items:center;justify-content:center;font-size:17px;">🤖</div>
+      </div>
+      <div style="font-size:10px;color:rgba(255,255,255,0.5);line-height:1.5;margin-bottom:8px;">AI调酒指南<br/>记录心情，为你调一杯</div>
+      <button style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);border-radius:999px;color:rgba(255,255,255,0.8);font-size:10px;font-weight:700;padding:4px 10px;cursor:pointer;">立即体验 →</button>
+    </div>
+
+    <!-- 右下：微醺活动 -->
+    <div style="
+      background:#FFD600;border-radius:20px;padding:12px;
+      display:flex;flex-direction:column;justify-content:space-between;
+      cursor:pointer;box-shadow:0 8px 24px rgba(255,214,0,0.3),0 4px 12px rgba(0,0,0,0.4);
+    " onclick="location.href='activities.html'">
+      <div>
+        <div style="font-size:14px;font-weight:900;color:#111;margin-bottom:2px;">微醺活动</div>
+        <div style="font-size:10px;color:rgba(0,0,0,0.6);">找酒搭子一起喝</div>
+        <div style="font-size:10px;color:rgba(0,0,0,0.5);">1000+已碰头</div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;">
+        <div style="width:34px;height:34px;border-radius:9px;background:#1a1400;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 2px 8px rgba(0,0,0,0.4);">🍷</div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============================================================
+     4. 发现社区 Tab + 瀑布流
+     ============================================================ -->
+<section class="px-4" style="margin-bottom:24px;">
+
+  <!-- 滑动 Tab 导航 -->
+  <div style="overflow-x:auto;white-space:nowrap;margin-bottom:14px;padding-bottom:2px;">
+    <div style="display:inline-flex;gap:4px;">
+      <!-- 关注 -->
+      <button style="background:transparent;border:none;color:rgba(255,255,255,.4);font-size:14px;padding:6px 12px;cursor:pointer;">关注</button>
+      <!-- 发现（激活态） -->
+      <button style="background:transparent;border:none;padding:6px 12px;cursor:pointer;" class="tab-active">
+        <span style="font-size:14px;">✦ 发现</span>
+      </button>
+      <button style="background:transparent;border:none;color:rgba(255,255,255,.4);font-size:14px;padding:6px 12px;cursor:pointer;">附近</button>
+      <button style="background:transparent;border:none;color:rgba(255,255,255,.4);font-size:14px;padding:6px 12px;cursor:pointer;">酒搭子活动</button>
+      <button style="background:transparent;border:none;color:rgba(255,255,255,.4);font-size:14px;padding:6px 12px;cursor:pointer;">精酿</button>
+    </div>
+  </div>
+
+  <!-- 瀑布流双列 -->
+  <div class="masonry" id="masonry-grid">
+
+    <!-- 卡片 1 -->
+    <div class="masonry-item glass" style="overflow:hidden;cursor:pointer;" onclick="location.href='post-detail.html?id=1'">
+      <img src="https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&q=80" style="width:100%;height:160px;object-fit:cover;display:block;" />
+      <div style="padding:10px;">
+        <!-- 距离标签 -->
+        <div style="display:flex;gap:5px;margin-bottom:6px;flex-wrap:wrap;">
+          <span style="background:rgba(204,255,0,.15);border:1px solid rgba(204,255,0,.4);border-radius:999px;padding:2px 8px;font-size:10px;color:#CCFF00;font-weight:700;">📍 1.2km</span>
+          <span style="background:rgba(255,92,0,.15);border:1px solid rgba(255,92,0,.4);border-radius:999px;padding:2px 8px;font-size:10px;color:#FF5C00;font-weight:700;">限时优惠</span>
+        </div>
+        <p style="font-size:13px;font-weight:400;color:#fff;line-height:1.4;margin-bottom:8px;">深夜特调｜蓝色忧郁马天尼</p>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <img src="avatars/avatar-5.svg" style="width:20px;height:20px;border-radius:50%;" />
+          <span style="font-size:11px;color:rgba(255,255,255,.45);">调酒师小K</span>
+          <span style="margin-left:auto;font-size:11px;color:rgba(255,255,255,.35);">🤍 328</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 卡片 2 -->
+    <div class="masonry-item glass" style="overflow:hidden;cursor:pointer;" onclick="location.href='post-detail.html?id=2'">
+      <img src="https://images.unsplash.com/photo-1551024709-8f23befc6f87?w=400&q=80" style="width:100%;height:120px;object-fit:cover;display:block;" />
+      <div style="padding:10px;">
+        <p style="font-size:13px;font-weight:400;color:#fff;line-height:1.4;margin-bottom:8px;">今晚喝什么？AI帮你选专属配方</p>
+        <div style="display:flex;gap:4px;margin-bottom:8px;">
+          <span style="background:rgba(255,214,0,.1);border-radius:4px;padding:2px 7px;font-size:10px;color:#FFD600;">#AI调酒</span>
+          <span style="background:rgba(255,214,0,.1);border-radius:4px;padding:2px 7px;font-size:10px;color:#FFD600;">#情绪</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <img src="avatars/avatar-8.svg" style="width:20px;height:20px;border-radius:50%;" />
+          <span style="font-size:11px;color:rgba(255,255,255,.45);">AIGC酒神</span>
+          <span style="margin-left:auto;font-size:11px;color:rgba(255,255,255,.35);">🤍 512</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 卡片 3 -->
+    <div class="masonry-item glass" style="overflow:hidden;cursor:pointer;" onclick="location.href='post-detail.html?id=3'">
+      <img src="https://images.unsplash.com/photo-1566417713940-fe7c737a9ef2?w=400&q=80" style="width:100%;height:130px;object-fit:cover;display:block;" />
+      <div style="padding:10px;">
+        <div style="margin-bottom:6px;">
+          <span style="background:rgba(204,255,0,.15);border:1px solid rgba(204,255,0,.4);border-radius:999px;padding:2px 8px;font-size:10px;color:#CCFF00;font-weight:700;">📍 0.8km</span>
+        </div>
+        <p style="font-size:13px;font-weight:400;color:#fff;line-height:1.4;margin-bottom:8px;">酒吧探店｜上海最美霓虹酒吧</p>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <img src="avatars/avatar-12.svg" style="width:20px;height:20px;border-radius:50%;" />
+          <span style="font-size:11px;color:rgba(255,255,255,.45);">夜行侠</span>
+          <span style="margin-left:auto;font-size:11px;color:rgba(255,255,255,.35);">🤍 876</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 卡片 4 -->
+    <div class="masonry-item glass" style="overflow:hidden;cursor:pointer;" onclick="location.href='post-detail.html?id=4'">
+      <img src="https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?w=400&q=80" style="width:100%;height:170px;object-fit:cover;display:block;" />
+      <div style="padding:10px;">
+        <div style="display:flex;gap:4px;margin-bottom:6px;">
+          <span style="background:rgba(255,92,0,.15);border:1px solid rgba(255,92,0,.4);border-radius:999px;padding:2px 8px;font-size:10px;color:#FF5C00;font-weight:700;">限时优惠</span>
+        </div>
+        <p style="font-size:13px;font-weight:400;color:#fff;line-height:1.4;margin-bottom:8px;">失眠夜 一杯热红酒暖心</p>
+        <div style="display:flex;gap:4px;margin-bottom:8px;">
+          <span style="background:rgba(255,214,0,.1);border-radius:4px;padding:2px 7px;font-size:10px;color:#FFD600;">#红酒</span>
+          <span style="background:rgba(255,214,0,.1);border-radius:4px;padding:2px 7px;font-size:10px;color:#FFD600;">#深夜</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <img src="avatars/avatar-15.svg" style="width:20px;height:20px;border-radius:50%;" />
+          <span style="font-size:11px;color:rgba(255,255,255,.45);">红酒日记</span>
+          <span style="margin-left:auto;font-size:11px;color:rgba(255,255,255,.35);">🤍 267</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 卡片 5 -->
+    <div class="masonry-item glass" style="overflow:hidden;cursor:pointer;" onclick="location.href='post-detail.html?id=5'">
+      <img src="https://images.unsplash.com/photo-1497534446932-c925b458314e?w=400&q=80" style="width:100%;height:110px;object-fit:cover;display:block;" />
+      <div style="padding:10px;">
+        <p style="font-size:13px;font-weight:400;color:#fff;line-height:1.4;margin-bottom:8px;">粉红泡泡 草莓莫吉托</p>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <img src="avatars/avatar-20.svg" style="width:20px;height:20px;border-radius:50%;" />
+          <span style="font-size:11px;color:rgba(255,255,255,.45);">粉色泡泡</span>
+          <span style="margin-left:auto;font-size:11px;color:rgba(255,255,255,.35);">🤍 189</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 卡片 6 -->
+    <div class="masonry-item glass" style="overflow:hidden;cursor:pointer;" onclick="location.href='post-detail.html?id=6'">
+      <img src="https://images.unsplash.com/photo-1535958636474-b021ee887b13?w=400&q=80" style="width:100%;height:140px;object-fit:cover;display:block;" />
+      <div style="padding:10px;">
+        <p style="font-size:13px;font-weight:400;color:#fff;line-height:1.4;margin-bottom:8px;">精酿啤酒入门指南 🍺</p>
+        <div style="display:flex;gap:4px;margin-bottom:8px;">
+          <span style="background:rgba(255,214,0,.1);border-radius:4px;padding:2px 7px;font-size:10px;color:#FFD600;">#精酿</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <img src="avatars/avatar-25.svg" style="width:20px;height:20px;border-radius:50%;" />
+          <span style="font-size:11px;color:rgba(255,255,255,.45);">麦芽先生</span>
+          <span style="margin-left:auto;font-size:11px;color:rgba(255,255,255,.35);">🤍 143</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============================================================
+     5. 底部固定导航栏 Tab Bar
+     ============================================================ -->
+<nav class="tabbar" style="
+  display:none;
+">
+
+  <!-- 首页（激活） -->
+  <button style="background:transparent;border:none;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;flex:1;">
+    <span style="font-size:22px;filter:drop-shadow(0 0 6px #CCFF00);">🍸</span>
+    <span style="font-size:10px;font-weight:700;color:#CCFF00;">首页</span>
+  </button>
+
+  <!-- 探索 -->
+  <button style="background:transparent;border:none;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;flex:1;">
+    <span style="font-size:22px;opacity:.5;">🧭</span>
+    <span style="font-size:10px;color:rgba(255,255,255,.4);">探索</span>
+  </button>
+
+  <!-- 发布（居中突出） -->
+  <button style="background:transparent;border:none;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;flex:1;position:relative;">
+    <!-- 外圈光晕 -->
+    <div style="
+      position:absolute;
+      top:-18px;
+      width:58px;height:58px;
+      border-radius:50%;
+      background:#0a0a0a;
+      border:2px solid rgba(204,255,0,.5);
+      display:flex;align-items:center;justify-content:center;
+      box-shadow:0 0 0 4px rgba(204,255,0,.1),0 0 20px rgba(204,255,0,.3);
+    ">
+      <span style="font-size:26px;filter:drop-shadow(0 0 8px rgba(204,255,0,.8));">🥂</span>
+    </div>
+    <span style="font-size:10px;color:rgba(255,255,255,.4);margin-top:24px;">发布</span>
+  </button>
+
+  <!-- 消息（带红点） -->
+  <button style="background:transparent;border:none;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;flex:1;position:relative;">
+    <div style="position:relative;display:inline-block;">
+      <span style="font-size:22px;opacity:.5;">🔔</span>
+      <!-- 红点 -->
+      <span class="pulse" style="
+        position:absolute;top:-2px;right:-2px;
+        width:8px;height:8px;border-radius:50%;
+        background:#FF3B5C;
+        border:1.5px solid #03001B;
+        display:block;
+      "></span>
+    </div>
+    <span style="font-size:10px;color:rgba(255,255,255,.4);">消息</span>
+  </button>
+
+  <!-- 我的 -->
+  <button style="background:transparent;border:none;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;flex:1;">
+    <span style="font-size:22px;opacity:.5;">⚗️</span>
+    <span style="font-size:10px;color:rgba(255,255,255,.4);">我的</span>
+  </button>
+
+</nav>
+
+</body>
+</html>

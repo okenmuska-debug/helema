@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>喝了吗 · 探索附近</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://api.mapbox.com/mapbox-gl-js/v3.3.0/mapbox-gl.css" rel="stylesheet" />
+  <script src="https://api.mapbox.com/mapbox-gl-js/v3.3.0/mapbox-gl.js"></script>
+  <style>
+    ::-webkit-scrollbar { display: none; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      background: linear-gradient(180deg, #03001B 27%, #030066 100%);
+      min-height: 100vh;
+      color: #fff;
+      font-family: "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+      max-width: 430px;
+      margin: 0 auto;
+      overflow: hidden; /* 整页不滚动，抽屉内部滚动 */
+      height: 100vh;
+      position: relative;
+    }
+
+    /* ── 毛玻璃 ── */
+    .glass {
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.10);
+    }
+
+    /* ── 地图容器 ── */
+    #map-area {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 58vh;
+      overflow: hidden;
+    }
+
+    #mapbox-map {
+      width: 100%; height: 100%;
+    }
+
+    /* 地图顶部渐变遮罩（融合顶部导航） */
+    .map-top-fade {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 120px;
+      background: linear-gradient(180deg, rgba(3,0,27,0.95) 0%, transparent 100%);
+      z-index: 5;
+      pointer-events: none;
+    }
+    /* 地图底部渐变遮罩（融合抽屉） */
+    .map-bottom-fade {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 80px;
+      background: linear-gradient(0deg, rgba(3,0,40,0.95) 0%, transparent 100%);
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    /* 隐藏 Mapbox 默认 logo/attribution（可按需保留） */
+    .mapboxgl-ctrl-logo { display: none !important; }
+    .mapboxgl-ctrl-attrib { display: none !important; }
+
+    /* 自定义 Mapbox 弹窗样式 */
+    .mapboxgl-popup-content {
+      background: rgba(8,0,40,0.92) !important;
+      border: 1px solid rgba(204,255,0,0.35) !important;
+      border-radius: 12px !important;
+      padding: 10px 14px !important;
+      color: #fff !important;
+      font-family: "PingFang SC", sans-serif !important;
+      font-size: 13px !important;
+      font-weight: 700 !important;
+      backdrop-filter: blur(12px) !important;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5) !important;
+    }
+    .mapboxgl-popup-tip { border-top-color: rgba(204,255,0,0.35) !important; }
+
+    /* ── 定位气泡 ── */
+    .map-pin {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      z-index: 10;
+      transition: transform .2s;
+    }
+    .map-pin:active { transform: scale(0.9); }
+
+    .pin-bubble {
+      border-radius: 12px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      position: relative;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+    }
+    /* 气泡小尾巴 */
+    .pin-bubble::after {
+      content: '';
+      position: absolute;
+      bottom: -6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0; height: 0;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+    }
+
+    .pin-hot {
+      background: linear-gradient(135deg, #FF5C00, #FFD600);
+      color: #111;
+    }
+    .pin-hot::after { border-top: 7px solid #FF5C00; }
+
+    .pin-neon {
+      background: linear-gradient(135deg, #CCFF00, #00FFB2);
+      color: #111;
+    }
+    .pin-neon::after { border-top: 7px solid #CCFF00; }
+
+    .pin-glass {
+      background: rgba(255,255,255,0.15);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.3);
+      color: #fff;
+    }
+    .pin-glass::after { border-top: 7px solid rgba(255,255,255,0.3); }
+
+    /* 脉冲圆圈（用户位置） */
+    .user-pin {
+      position: absolute;
+      z-index: 10;
+    }
+    .user-dot {
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      background: #CCFF00;
+      box-shadow: 0 0 12px #CCFF00;
+      position: relative;
+      z-index: 2;
+    }
+    .user-pulse {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%,-50%);
+      width: 40px; height: 40px;
+      border-radius: 50%;
+      border: 2px solid rgba(204,255,0,0.4);
+      animation: pulse-ring 2s ease-out infinite;
+    }
+    .user-pulse-2 {
+      animation-delay: .7s;
+    }
+    @keyframes pulse-ring {
+      0%   { transform: translate(-50%,-50%) scale(0.5); opacity: 0.8; }
+      100% { transform: translate(-50%,-50%) scale(1.8); opacity: 0; }
+    }
+
+    /* Mapbox marker 内的脉冲动画（不用 translate trick） */
+    @keyframes pulse-ring-abs {
+      0%   { transform: scale(0.5); opacity: 0.8; }
+      100% { transform: scale(1.8); opacity: 0; }
+    }
+
+    /* 热力图光斑 */
+    .heat-spot {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(24px);
+      pointer-events: none;
+    }
+
+    /* ── 抽屉 ── */
+    #drawer {
+      position: absolute;
+      left: 0; right: 0;
+      bottom: 0;
+      border-radius: 24px 24px 0 0;
+      background: linear-gradient(180deg, rgba(8,0,40,0.97) 0%, rgba(3,0,27,0.99) 100%);
+      backdrop-filter: blur(20px);
+      border-top: 1px solid rgba(255,255,255,0.08);
+      transition: height .35s cubic-bezier(.4,0,.2,1);
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 拖拽把手 */
+    .drawer-handle {
+      width: 36px; height: 4px;
+      background: rgba(255,255,255,0.2);
+      border-radius: 2px;
+      margin: 10px auto 0;
+      cursor: grab;
+      flex-shrink: 0;
+    }
+
+    /* 筛选栏 */
+    .filter-chip {
+      border-radius: 999px;
+      padding: 5px 13px;
+      font-size: 12px;
+      font-weight: 400;
+      cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.15);
+      background: rgba(255,255,255,0.05);
+      color: rgba(255,255,255,0.5);
+      transition: all .2s;
+      white-space: nowrap;
+    }
+    .filter-chip.active {
+      background: rgba(204,255,0,0.15);
+      border-color: #CCFF00;
+      color: #CCFF00;
+      box-shadow: 0 0 10px rgba(204,255,0,0.2);
+    }
+
+    /* 商家卡片 */
+    .bar-card {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      gap: 0;
+      transition: transform .15s;
+      cursor: pointer;
+    }
+    .bar-card:active {
+      transform: scale(0.98);
+    }
+
+    /* 限时优惠标签 */
+    .deal-tag {
+      background: rgba(204,255,0,0.12);
+      border: 1px solid rgba(204,255,0,0.35);
+      border-radius: 6px;
+      padding: 3px 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* 到店打卡按钮 */
+    .checkin-btn {
+      background: #CCFF00;
+      border: none;
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #111;
+      cursor: pointer;
+      box-shadow: 0 0 14px rgba(204,255,0,0.45), 0 2px 8px rgba(0,0,0,0.3);
+      transition: transform .15s, box-shadow .15s;
+      white-space: nowrap;
+    }
+    .checkin-btn:active {
+      transform: scale(0.93);
+      box-shadow: 0 0 22px rgba(204,255,0,0.7);
+    }
+    /* 按钮扫光 */
+    .checkin-btn {
+      position: relative;
+      overflow: hidden;
+    }
+    .checkin-btn::before {
+      content: '';
+      position: absolute;
+      top: 0; left: -60%;
+      width: 40%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent);
+      animation: btn-shimmer 2.5s ease-in-out infinite;
+    }
+    @keyframes btn-shimmer {
+      0%   { left: -60%; }
+      100% { left: 160%; }
+    }
+
+    /* 营业状态 */
+    .open-badge {
+      border-radius: 999px;
+      padding: 2px 7px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    /* 评分星 */
+    .star-row { display: flex; align-items: center; gap: 2px; }
+
+    /* 卡片列表滚动区 */
+    #card-list {
+      overflow-y: auto;
+      flex: 1;
+      padding: 0 16px 100px;
+    }
+
+    /* 顶部导航 */
+    #top-nav {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      z-index: 30;
+      padding: 52px 16px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* 地图控件 */
+    .map-ctrl {
+      position: absolute;
+      right: 14px;
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .map-ctrl-btn {
+      width: 36px; height: 36px;
+      border-radius: 10px;
+      background: rgba(8,0,40,0.85);
+      border: 1px solid rgba(255,255,255,0.12);
+      backdrop-filter: blur(8px);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+      cursor: pointer;
+      color: #fff;
+    }
+
+    /* 入场动画 */
+    @keyframes slideUp {
+      from { opacity:0; transform:translateY(20px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+    .slide-up { animation: slideUp .4s ease both; }
+    .slide-up-2 { animation: slideUp .4s .08s ease both; }
+    .slide-up-3 { animation: slideUp .4s .16s ease both; }
+    .slide-up-4 { animation: slideUp .4s .24s ease both; }
+    .slide-up-5 { animation: slideUp .4s .32s ease both; }
+
+    /* 打卡成功 toast */
+    #toast {
+      position: fixed;
+      top: 50%; left: 50%;
+      transform: translate(-50%,-50%) scale(0.8);
+      background: rgba(8,0,40,0.95);
+      border: 1px solid rgba(204,255,0,0.4);
+      border-radius: 16px;
+      padding: 20px 28px;
+      text-align: center;
+      z-index: 999;
+      opacity: 0;
+      pointer-events: none;
+      transition: all .3s cubic-bezier(.34,1.56,.64,1);
+      backdrop-filter: blur(20px);
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translate(-50%,-50%) scale(1);
+    }
+  </style>
+  <script src="https://mcp.figma.com/mcp/html-to-design/capture.js" async></script>
+</head>
+<body>
+
+<!-- ============================================================
+     顶部导航（浮在地图上）
+     ============================================================ -->
+<div id="top-nav">
+  <!-- 返回 -->
+  <button onclick="window.parent.postMessage({action:'switchPage',index:0},'*')" style="
+    width:38px;height:38px;border-radius:50%;
+    background:rgba(8,0,40,0.7);
+    border:1px solid rgba(255,255,255,0.12);
+    backdrop-filter:blur(8px);
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;font-size:18px;color:#fff;flex-shrink:0;
+  ">←</button>
+
+  <!-- 搜索框 -->
+  <div style="
+    flex:1;margin:0 10px;
+    background:rgba(8,0,40,0.75);
+    border:1px solid rgba(255,255,255,0.12);
+    backdrop-filter:blur(12px);
+    border-radius:999px;
+    height:40px;
+    display:flex;align-items:center;
+    padding:0 14px;gap:8px;
+  ">
+    <span style="font-size:14px;opacity:.6;">🔍</span>
+    <span style="font-size:13px;color:rgba(255,255,255,0.4);">搜索附近酒吧、活动...</span>
+  </div>
+
+  <!-- 定位按钮 -->
+  <button onclick="relocate()" style="
+    width:38px;height:38px;border-radius:50%;
+    background:rgba(204,255,0,0.15);
+    border:1px solid rgba(204,255,0,0.4);
+    backdrop-filter:blur(8px);
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;font-size:18px;flex-shrink:0;
+  ">📍</button>
+</div>
+
+<!-- ============================================================
+     地图区域
+     ============================================================ -->
+<div id="map-area">
+  <div id="mapbox-map"></div>
+  <div class="map-top-fade"></div>
+  <div class="map-bottom-fade"></div>
+</div>
+
+<!-- ============================================================
+     抽屉
+     ============================================================ -->
+<div id="drawer" style="height:48vh;">
+
+  <!-- 拖拽把手 -->
+  <div class="drawer-handle" id="drawer-handle"></div>
+
+  <!-- 操作栏 -->
+  <div style="padding:12px 16px 10px;flex-shrink:0;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+      <!-- 左侧统计 -->
+      <div style="display:flex;align-items:baseline;gap:5px;">
+        <span style="font-size:13px;color:rgba(255,255,255,0.5);">距您500米内</span>
+        <span style="font-size:20px;font-weight:900;color:#CCFF00;text-shadow:0 0 10px rgba(204,255,0,0.5);">23</span>
+        <span style="font-size:13px;color:rgba(255,255,255,0.5);">家热店</span>
+      </div>
+      <!-- 右侧地图/列表切换 -->
+      <div style="
+        background:rgba(255,255,255,0.06);
+        border:1px solid rgba(255,255,255,0.1);
+        border-radius:999px;
+        display:flex;overflow:hidden;
+      ">
+        <button onclick="setView('map')" id="view-map" style="
+          padding:5px 12px;font-size:12px;font-weight:600;
+          background:#CCFF00;color:#111;border:none;cursor:pointer;
+        ">地图</button>
+        <button onclick="setView('list')" id="view-list" style="
+          padding:5px 12px;font-size:12px;font-weight:600;
+          background:transparent;color:rgba(255,255,255,0.4);border:none;cursor:pointer;
+        ">列表</button>
+      </div>
+    </div>
+
+    <!-- 筛选栏 -->
+    <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;">
+      <button class="filter-chip active" id="chip-distance" onclick="setFilter('distance',this)">📍 距离优先</button>
+      <button class="filter-chip" id="chip-hot"      onclick="setFilter('hot',this)">🔥 热度优先</button>
+      <button class="filter-chip" id="chip-deal"     onclick="setFilter('deal',this)">⚡ 优惠优先</button>
+      <button class="filter-chip" id="chip-open"     onclick="setFilter('open',this)">🟢 营业中</button>
+    </div>
+  </div>
+
+  <!-- 卡片列表 -->
+  <div id="card-list"></div>
+</div>
+
+<!-- 打卡 Toast -->
+<div id="toast">
+  <div style="font-size:36px;margin-bottom:8px;">🎉</div>
+  <div style="font-size:16px;font-weight:800;margin-bottom:4px;" id="toast-title">打卡成功！</div>
+  <div style="font-size:12px;color:rgba(255,255,255,0.5);" id="toast-sub">+20积分 · 已解锁「探店达人」勋章</div>
+</div>
+
+<script>
+// ============================================================
+// 商家数据
+// ============================================================
+const bars = [
+  {
+    id: 0,
+    name: 'NEON 霓虹酒馆',
+    img: 'https://images.unsplash.com/photo-1566417713940-fe7c737a9ef2?w=300&q=80',
+    rating: 4.9, ratingCount: 2341,
+    distance: 320, distanceLabel: '320m',
+    isOpen: true, closeTime: '次日03:00',
+    tags: ['精调鸡尾酒','现场DJ','网红打卡'],
+    deal: '全场精酿买一送一',
+    dealType: 'neon',
+    checkins: 3821,
+    hot: true,
+  },
+  {
+    id: 1,
+    name: 'Cyber Bar 赛博酒吧',
+    img: 'https://images.unsplash.com/photo-1575444758702-4a6b9222336e?w=300&q=80',
+    rating: 4.7, ratingCount: 1876,
+    distance: 480, distanceLabel: '480m',
+    isOpen: true, closeTime: '次日02:00',
+    tags: ['赛博朋克','电子音乐','包厢'],
+    deal: '新客首杯特调 9.9元',
+    dealType: 'orange',
+    checkins: 2156,
+    hot: false,
+  },
+  {
+    id: 2,
+    name: '深夜食堂 · 酒馆',
+    img: 'https://images.unsplash.com/photo-1527281400683-1aae777175f8?w=300&q=80',
+    rating: 4.6, ratingCount: 987,
+    distance: 650, distanceLabel: '650m',
+    isOpen: true, closeTime: '次日01:00',
+    tags: ['居酒屋','清酒','小食'],
+    deal: null,
+    dealType: null,
+    checkins: 1432,
+    hot: false,
+  },
+  {
+    id: 3,
+    name: 'Pink Moon 粉月酒廊',
+    img: 'https://images.unsplash.com/photo-1551024709-8f23befc6f87?w=300&q=80',
+    rating: 4.8, ratingCount: 3102,
+    distance: 890, distanceLabel: '890m',
+    isOpen: false, closeTime: '明日18:00开业',
+    tags: ['少女风','网红墙','特色调酒'],
+    deal: '预约立减20元',
+    dealType: 'purple',
+    checkins: 5678,
+    hot: true,
+  },
+  {
+    id: 4,
+    name: 'The Vault 金库酒吧',
+    img: 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=300&q=80',
+    rating: 4.5, ratingCount: 654,
+    distance: 1200, distanceLabel: '1.2km',
+    isOpen: true, closeTime: '次日04:00',
+    tags: ['威士忌','雪茄','商务'],
+    deal: '首杯威士忌5折',
+    dealType: 'orange',
+    checkins: 892,
+    hot: false,
+  },
+]
+
+// 当前排序
+let currentFilter = 'distance'
+let sortedBars = [...bars]
+
+// ============================================================
+// 渲染卡片
+// ============================================================
+function renderCards(list) {
+  const container = document.getElementById('card-list')
+  container.innerHTML = ''
+  list.forEach((bar, idx) => {
+    const dealColors = {
+      neon:   { bg:'rgba(204,255,0,0.12)',  border:'rgba(204,255,0,0.4)',  text:'#CCFF00' },
+      orange: { bg:'rgba(255,92,0,0.12)',   border:'rgba(255,92,0,0.4)',   text:'#FF5C00' },
+      purple: { bg:'rgba(123,47,255,0.12)', border:'rgba(123,47,255,0.4)', text:'#C084FC' },
+    }
+    const dc = bar.deal ? dealColors[bar.dealType] : null
+    const checkinK = bar.checkins >= 1000
+      ? (bar.checkins/1000).toFixed(1)+'k'
+      : bar.checkins
+
+    const card = document.createElement('div')
+    card.className = `bar-card slide-up-${Math.min(idx+1,5)}`
+    card.id = `card-${bar.id}`
+    card.style.marginBottom = '12px'
+    card.style.cursor = 'pointer'
+    card.onclick = () => { location.href = 'bar-detail.html?id=' + bar.id }
+    card.innerHTML = `
+      <!-- 左侧图片 -->
+      <div style="position:relative;flex-shrink:0;width:110px;">
+        <img src="${bar.img}"
+          style="width:110px;height:100%;min-height:130px;object-fit:cover;display:block;"
+          loading="lazy"
+        />
+        <!-- 营业状态 -->
+        <div style="
+          position:absolute;bottom:8px;left:8px;
+          background:${bar.isOpen ? 'rgba(0,255,136,0.85)' : 'rgba(255,255,255,0.25)'};
+          border-radius:999px;padding:2px 8px;
+          font-size:10px;font-weight:700;
+          color:${bar.isOpen ? '#111' : 'rgba(255,255,255,0.8)'};
+        ">${bar.isOpen ? '营业中' : '已打烊'}</div>
+        <!-- 爆火标签 -->
+        ${bar.hot ? `<div style="
+          position:absolute;top:8px;left:8px;
+          background:linear-gradient(135deg,#FF5C00,#FFD600);
+          border-radius:999px;padding:2px 8px;
+          font-size:10px;font-weight:800;color:#111;
+        ">🔥 爆火</div>` : ''}
+      </div>
+
+      <!-- 右侧信息 -->
+      <div style="flex:1;padding:12px 12px 12px 12px;display:flex;flex-direction:column;gap:5px;min-width:0;">
+
+        <!-- 店名 -->
+        <div style="font-size:15px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+          ${bar.name}
+        </div>
+
+        <!-- 评分 + 距离 -->
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span style="font-size:13px;">⭐</span>
+          <span style="font-size:13px;font-weight:700;color:#FFD600;">${bar.rating}</span>
+          <span style="font-size:11px;color:rgba(255,255,255,0.35);">(${bar.ratingCount.toLocaleString()})</span>
+          <span style="width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,0.2);flex-shrink:0;"></span>
+          <span style="font-size:12px;color:rgba(255,255,255,0.5);">距您 ${bar.distanceLabel}</span>
+        </div>
+
+        <!-- 标签 -->
+        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+          ${bar.tags.slice(0,2).map(t=>`
+            <span style="
+              background:rgba(255,255,255,0.06);
+              border-radius:4px;padding:2px 7px;
+              font-size:10px;color:rgba(255,255,255,0.5);
+            ">${t}</span>
+          `).join('')}
+        </div>
+
+        <!-- 限时优惠 -->
+        ${bar.deal ? `
+        <div class="deal-tag" style="background:${dc.bg};border-color:${dc.border};align-self:flex-start;">
+          <span style="font-size:11px;">⚡</span>
+          <span style="font-size:11px;font-weight:700;color:${dc.text};">限时优惠：${bar.deal}</span>
+        </div>` : '<div style="height:4px;"></div>'}
+
+        <!-- 打卡按钮行 -->
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding-top:4px;">
+          <div style="display:flex;flex-direction:column;gap:1px;">
+            <span style="font-size:10px;color:rgba(255,255,255,0.35);">已打卡</span>
+            <span style="font-size:12px;font-weight:700;color:rgba(255,255,255,0.6);">${checkinK} 人</span>
+          </div>
+          <button class="checkin-btn" onclick="doCheckin(event,${bar.id},'${bar.name}')">
+            📍 到店打卡
+          </button>
+        </div>
+
+      </div>
+    `
+    container.appendChild(card)
+  })
+}
+
+// ============================================================
+// 筛选排序
+// ============================================================
+function setFilter(type, el) {
+  currentFilter = type
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'))
+  el.classList.add('active')
+
+  let list = [...bars]
+  if (type === 'distance') list.sort((a,b) => a.distance - b.distance)
+  else if (type === 'hot')  list.sort((a,b) => b.checkins - a.checkins)
+  else if (type === 'deal') list.sort((a,b) => (b.deal?1:0)-(a.deal?1:0))
+  else if (type === 'open') list = list.filter(b => b.isOpen)
+
+  sortedBars = list
+  renderCards(list)
+}
+
+// ============================================================
+// 打卡
+// ============================================================
+function doCheckin(e, id, name) {
+  e.stopPropagation()
+  const btn = e.currentTarget
+  btn.textContent = '✓ 已打卡'
+  btn.style.background = 'rgba(204,255,0,0.3)'
+  btn.style.color = '#CCFF00'
+  btn.style.boxShadow = '0 0 20px rgba(204,255,0,0.5)'
+  btn.style.pointerEvents = 'none'
+
+  // 更新打卡数
+  const bar = bars.find(b => b.id === id)
+  if (bar) bar.checkins++
+
+  showToast(`已打卡 ${name}`, '⚠️ 请理性饮酒，适量为宜，切勿酒后驾车')
+}
+
+function showToast(title, sub) {
+  const toast = document.getElementById('toast')
+  document.getElementById('toast-title').textContent = title
+  document.getElementById('toast-sub').textContent = sub
+  toast.classList.add('show')
+  setTimeout(() => toast.classList.remove('show'), 2500)
+}
+
+// ============================================================
+// 地图气泡点击 → 滚动到对应卡片
+// ============================================================
+function scrollToCard(id) {
+  expandDrawer()
+  setTimeout(() => {
+    const card = document.getElementById(`card-${id}`)
+    if (card) {
+      card.scrollIntoView({ behavior:'smooth', block:'nearest' })
+      card.style.border = '1px solid rgba(204,255,0,0.5)'
+      card.style.boxShadow = '0 0 20px rgba(204,255,0,0.15)'
+      setTimeout(() => {
+        card.style.border = '1px solid rgba(255,255,255,0.07)'
+        card.style.boxShadow = ''
+      }, 1500)
+    }
+  }, 400)
+}
+
+// ============================================================
+// 抽屉拖拽
+// ============================================================
+const drawer = document.getElementById('drawer')
+const handle = document.getElementById('drawer-handle')
+let drawerExpanded = false
+let startY = 0, startH = 0, dragging = false
+
+function expandDrawer() {
+  drawer.style.height = '80vh'
+  drawerExpanded = true
+}
+function collapseDrawer() {
+  drawer.style.height = '48vh'
+  drawerExpanded = false
+}
+
+handle.addEventListener('click', () => {
+  drawerExpanded ? collapseDrawer() : expandDrawer()
+})
+
+handle.addEventListener('touchstart', e => {
+  startY = e.touches[0].clientY
+  startH = drawer.offsetHeight
+  dragging = true
+}, { passive: true })
+
+document.addEventListener('touchmove', e => {
+  if (!dragging) return
+  const dy = startY - e.touches[0].clientY
+  const newH = Math.min(Math.max(startH + dy, window.innerHeight * 0.35), window.innerHeight * 0.88)
+  drawer.style.height = newH + 'px'
+  drawer.style.transition = 'none'
+}, { passive: true })
+
+document.addEventListener('touchend', () => {
+  if (!dragging) return
+  dragging = false
+  drawer.style.transition = 'height .35s cubic-bezier(.4,0,.2,1)'
+  const h = drawer.offsetHeight
+  if (h > window.innerHeight * 0.6) expandDrawer()
+  else collapseDrawer()
+})
+
+// ============================================================
+// 视图切换（地图/列表）
+// ============================================================
+function setView(type) {
+  const mapBtn  = document.getElementById('view-map')
+  const listBtn = document.getElementById('view-list')
+  if (type === 'list') {
+    expandDrawer()
+    mapBtn.style.background  = 'transparent'
+    mapBtn.style.color       = 'rgba(255,255,255,0.4)'
+    listBtn.style.background = '#CCFF00'
+    listBtn.style.color      = '#111'
+  } else {
+    collapseDrawer()
+    listBtn.style.background = 'transparent'
+    listBtn.style.color      = 'rgba(255,255,255,0.4)'
+    mapBtn.style.background  = '#CCFF00'
+    mapBtn.style.color       = '#111'
+  }
+}
+
+// ============================================================
+// Mapbox 初始化
+// ============================================================
+// ⚠️ 将下方的 YOUR_MAPBOX_TOKEN 替换为你的 Mapbox Access Token
+// 获取地址：https://account.mapbox.com/access-tokens/
+mapboxgl.accessToken = 'pk.eyJ1Ijoicnd6Y3FkbmoiLCJhIjoiY21tdWJ6cm1oMG45YjJycHh0YzZpeG9tYiJ9.QLlqKQlRIGytPWlMzWjwYQ'
+
+let map = null
+let userLngLat = null
+
+// 酒吧数据中的经纬度偏移（相对用户位置，单位：度）
+const barOffsets = [
+  [0.003,  0.001],   // NEON 霓虹酒馆
+  [-0.004, 0.002],   // Cyber Bar
+  [0.001, -0.005],   // 深夜食堂
+  [-0.002,-0.003],   // Pink Moon
+  [0.005, -0.002],   // The Vault
+]
+
+function initMap(lng, lat) {
+  map = new mapboxgl.Map({
+    container: 'mapbox-map',
+    style: 'mapbox://styles/mapbox/dark-v11',
+    center: [lng, lat],
+    zoom: 15,
+    attributionControl: false,
+  })
+
+  map.on('load', () => {
+    // 将所有文字图层切换为中文
+    map.getStyle().layers.forEach(layer => {
+      if (layer.type === 'symbol' && layer.layout && layer.layout['text-field']) {
+        map.setLayoutProperty(layer.id, 'text-field', ['coalesce', ['get', 'name_zh-Hans'], ['get', 'name']])
+      }
+    })
+
+    // 用户位置标记（自定义 DOM）
+    const userEl = document.createElement('div')
+    userEl.innerHTML = `
+      <div style="position:relative;display:flex;align-items:center;justify-content:center;width:40px;height:40px;">
+        <div style="position:absolute;width:40px;height:40px;border-radius:50%;border:2px solid rgba(204,255,0,0.5);animation:pulse-ring-abs 2s ease-out infinite;"></div>
+        <div style="position:absolute;width:40px;height:40px;border-radius:50%;border:2px solid rgba(204,255,0,0.3);animation:pulse-ring-abs 2s ease-out .7s infinite;"></div>
+        <div style="width:14px;height:14px;border-radius:50%;background:#CCFF00;box-shadow:0 0 12px #CCFF00;position:relative;z-index:2;"></div>
+      </div>
+    `
+    new mapboxgl.Marker({ element: userEl, anchor: 'center' })
+      .setLngLat([lng, lat])
+      .setPopup(new mapboxgl.Popup({ offset: 25, closeButton: false })
+        .setHTML('<span style="color:#CCFF00;">📍 你在这里</span>'))
+      .addTo(map)
+
+    // 酒吧标记
+    bars.forEach((bar, i) => {
+      const [dLng, dLat] = barOffsets[i]
+      const barLng = lng + dLng
+      const barLat = lat + dLat
+
+      const el = document.createElement('div')
+      el.style.cssText = 'cursor:pointer;'
+      const isHot = bar.hot
+      const bg = isHot
+        ? 'linear-gradient(135deg,#FF5C00,#FFD600)'
+        : bar.deal
+          ? 'linear-gradient(135deg,#CCFF00,#00FFB2)'
+          : 'rgba(255,255,255,0.15)'
+      const color = (isHot || bar.deal) ? '#111' : '#fff'
+      el.innerHTML = `
+        <div style="
+          background:${bg};color:${color};
+          border-radius:10px;padding:5px 10px;
+          font-size:12px;font-weight:700;white-space:nowrap;
+          box-shadow:0 4px 16px rgba(0,0,0,0.4);
+          position:relative;
+        ">
+          ${isHot ? '🔥 ' : bar.deal ? '⚡ ' : '🍺 '}${bar.name}
+          <div style="
+            position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);
+            width:0;height:0;
+            border-left:5px solid transparent;border-right:5px solid transparent;
+            border-top:7px solid ${isHot ? '#FF5C00' : bar.deal ? '#CCFF00' : 'rgba(255,255,255,0.3)'};
+          "></div>
+        </div>
+      `
+      el.addEventListener('click', () => {
+        location.href = 'bar-detail.html?id=' + bar.id
+      })
+
+      new mapboxgl.Marker({ element: el, anchor: 'bottom' })
+        .setLngLat([barLng, barLat])
+        .addTo(map)
+    })
+  })
+}
+
+function locateUser() {
+  if (!navigator.geolocation) {
+    // 定位不可用时回退到上海默认坐标
+    initMap(121.4737, 31.2304)
+    showToast('定位不可用', '已显示默认位置：上海')
+    return
+  }
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      userLngLat = [pos.coords.longitude, pos.coords.latitude]
+      initMap(userLngLat[0], userLngLat[1])
+      showToast('定位成功', '已显示您的当前位置')
+    },
+    () => {
+      // 用户拒绝或失败，回退上海
+      initMap(121.4737, 31.2304)
+      showToast('定位失败', '已显示默认位置：上海')
+    },
+    { enableHighAccuracy: true, timeout: 8000 }
+  )
+}
+
+// ============================================================
+// 重新定位
+// ============================================================
+function relocate() {
+  if (!map) return
+  if (userLngLat) {
+    map.flyTo({ center: userLngLat, zoom: 15, duration: 800 })
+    showToast('已回到您的位置', '')
+  } else {
+    locateUser()
+  }
+}
+
+// ============================================================
+// 初始化
+// ============================================================
+renderCards(bars)
+locateUser()
+</script>
+</body>
+</html>

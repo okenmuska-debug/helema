@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>喝了吗 · 微醺活动</title>
+  <style>
+    ::-webkit-scrollbar { display: none; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      background: #03001B;
+      color: #fff;
+      font-family: "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+      max-width: 430px;
+      margin: 0 auto;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 顶部导航 */
+    #top-nav {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      background: linear-gradient(180deg, rgba(3,0,27,0.9) 0%, transparent 100%);
+    }
+
+    /* 全屏卡片容器 */
+    #card-container {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* 单张卡片（全屏） */
+    .activity-card {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      cursor: pointer;
+      transition: transform .45s cubic-bezier(.4,0,.2,1);
+      will-change: transform;
+    }
+
+    /* 海报背景 */
+    .card-bg {
+      position: absolute;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+    }
+
+    /* 底部渐变遮罩 */
+    .card-overlay {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 55%;
+      background: linear-gradient(to top, rgba(3,0,27,0.97) 0%, rgba(3,0,27,0.7) 50%, transparent 100%);
+    }
+
+    /* 卡片内容 */
+    .card-content {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      padding: 24px 20px 32px;
+    }
+
+    .card-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 11px;
+      font-weight: 800;
+      margin-bottom: 10px;
+    }
+
+    .card-title {
+      font-size: 28px;
+      font-weight: 900;
+      line-height: 1.2;
+      margin-bottom: 8px;
+      letter-spacing: -0.5px;
+    }
+
+    .card-desc {
+      font-size: 14px;
+      color: rgba(255,255,255,0.65);
+      line-height: 1.6;
+      margin-bottom: 14px;
+    }
+
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .card-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .card-time {
+      font-size: 12px;
+      color: rgba(255,255,255,0.5);
+    }
+
+    .card-price {
+      font-size: 22px;
+      font-weight: 900;
+    }
+
+    .card-btn {
+      border: none;
+      border-radius: 999px;
+      padding: 12px 24px;
+      font-size: 14px;
+      font-weight: 900;
+      cursor: pointer;
+      transition: transform .15s;
+    }
+    .card-btn:active { transform: scale(0.95); }
+
+    /* 右侧指示条 */
+    #side-dots {
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 50;
+    }
+    .side-dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(255,255,255,0.3);
+      transition: all .3s;
+    }
+    .side-dot.active {
+      height: 20px;
+      background: #CCFF00;
+      box-shadow: 0 0 8px #CCFF00;
+    }
+
+    /* 分类 Tab */
+    #tab-bar {
+      position: absolute;
+      top: 56px; left: 0; right: 0;
+      z-index: 100;
+      display: flex;
+      gap: 8px;
+      padding: 0 16px;
+      overflow-x: auto;
+    }
+    #tab-bar::-webkit-scrollbar { display: none; }
+    .tab-btn {
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .tab-btn.active { background: #CCFF00; color: #111; }
+    .tab-btn:not(.active) { background: rgba(255,255,255,0.12); color: rgba(255,255,255,0.7); }
+  </style>
+</head>
+<body>
+
+<!-- 顶部导航 -->
+<div id="top-nav">
+  <button onclick="history.back()" style="
+    width:36px;height:36px;border-radius:50%;
+    background:rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.2);
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;font-size:16px;color:#fff;backdrop-filter:blur(8px);
+  ">←</button>
+  <div style="font-size:16px;font-weight:900;text-shadow:0 2px 8px rgba(0,0,0,0.5);">微醺活动</div>
+  <div style="width:36px;"></div>
+</div>
+
+<!-- 分类 Tab -->
+<div id="tab-bar">
+  <button class="tab-btn active" onclick="filterCards('all',this)">全部</button>
+  <button class="tab-btn" onclick="filterCards('party',this)">派对</button>
+  <button class="tab-btn" onclick="filterCards('walk',this)">酒鬼地图</button>
+  <button class="tab-btn" onclick="filterCards('social',this)">社交</button>
+  <button class="tab-btn" onclick="filterCards('game',this)">游戏</button>
+</div>
+
+<!-- 卡片容器 -->
+<div id="card-container">
+  <div id="side-dots"></div>
+</div>
+
+<script>
+const activities = [
+  {
+    id: 'slipper',
+    category: 'party',
+    bg: 'linear-gradient(160deg,#1a0030 0%,#3d0060 40%,#2d0025 100%)',
+    emoji: '🩴',
+    emojiSize: '180px',
+    accentColor: '#FF1493',
+    badge: { text: '🔥 广东限定', bg: '#FF1493', color: '#fff' },
+    title: '酒吧最美\n拖鞋选举',
+    desc: '穿人字拖入场，凭鞋领免费Shot，票选全场最Chill酒搭子，赢取整月酒水免单大奖',
+    time: '本周六 20:00',
+    price: '¥39',
+    priceColor: '#FF1493',
+    btnText: '立即报名',
+    btnBg: '#CCFF00',
+    btnColor: '#111',
+    link: 'event-detail-slipper.html'
+  },
+  {
+    id: 'hospital',
+    category: 'party',
+    bg: 'linear-gradient(160deg,#08002a 0%,#1a0055 40%,#2d0085 100%)',
+    emoji: '🏥',
+    emojiSize: '160px',
+    accentColor: '#CCFF00',
+    badge: { text: '⚡ LIVE EVENT', bg: '#FFD600', color: '#111' },
+    title: '酒精疗养院\nVol.4',
+    desc: '深夜电音派对，8款特调无限畅饮，赛博朋克打卡区，3位知名DJ轮番上阵',
+    time: '本周五 22:00',
+    price: '¥88',
+    priceColor: '#FFD600',
+    btnText: '立即报名',
+    btnBg: '#CCFF00',
+    btnColor: '#111',
+    link: 'event-detail.html'
+  },
+  {
+    id: 'map',
+    category: 'walk',
+    bg: 'linear-gradient(160deg,#001a10 0%,#003020 40%,#001510 100%)',
+    emoji: '🗺️',
+    emojiSize: '160px',
+    accentColor: '#00FFB2',
+    badge: { text: '🗺️ CITY WALK', bg: '#FF5C00', color: '#fff' },
+    title: '酒鬼地图\n探秘之旅',
+    desc: '一晚打卡5家隐秘酒吧，解锁城市微醺彩蛋，集章换大奖，发现城市里的宝藏酒馆',
+    time: '全天有效',
+    price: '免费',
+    priceColor: '#00FFB2',
+    btnText: '去探索',
+    btnBg: '#00FFB2',
+    btnColor: '#111',
+    link: 'activity-map.html'
+  },
+  {
+    id: 'speed',
+    category: 'social',
+    bg: 'linear-gradient(160deg,#2a0015 0%,#500030 40%,#1a0010 100%)',
+    emoji: '💘',
+    emojiSize: '160px',
+    accentColor: '#FF69B4',
+    badge: { text: '💘 微醺社交', bg: '#FF69B4', color: '#fff' },
+    title: '微醺速配局',
+    desc: '扫码匹配同频酒友，5分钟破冰游戏，找到今晚的酒搭子，拒绝一个人独饮',
+    time: '每周三 19:00',
+    price: '¥29',
+    priceColor: '#FF69B4',
+    btnText: '我要参加',
+    btnBg: '#FF69B4',
+    btnColor: '#fff',
+    link: 'activity-speed.html'
+  },
+  {
+    id: 'blind',
+    category: 'game',
+    bg: 'linear-gradient(160deg,#1a1000 0%,#3a2000 40%,#150c00 100%)',
+    emoji: '🎲',
+    emojiSize: '160px',
+    accentColor: '#FFD600',
+    badge: { text: '🎲 创意游戏', bg: '#FFD600', color: '#111' },
+    title: '盲盒调酒\n挑战赛',
+    desc: '随机抽取神秘食材，30分钟调出你的专属配方，最佳作品赢全场，调酒师现场点评',
+    time: '每周日 15:00',
+    price: '¥49',
+    priceColor: '#FFD600',
+    btnText: '接受挑战',
+    btnBg: '#FFD600',
+    btnColor: '#111',
+    link: 'activity-blind.html'
+  },
+  {
+    id: 'karaoke',
+    category: 'party',
+    bg: 'linear-gradient(160deg,#001530 0%,#002a55 40%,#001020 100%)',
+    emoji: '🎤',
+    emojiSize: '160px',
+    accentColor: '#00F0FF',
+    badge: { text: '🎤 粤语之夜', bg: '#00F0FF', color: '#111' },
+    title: '粤语金曲\n微醺夜',
+    desc: 'DJ轮播千禧年复古粤语R&B与Cyberpunk舞曲，整晚不停歇，人手一杯特调',
+    time: '本周六 21:00',
+    price: '¥58',
+    priceColor: '#00F0FF',
+    btnText: '立即报名',
+    btnBg: '#00F0FF',
+    btnColor: '#111',
+    link: 'activity-karaoke.html'
+  },
+  {
+    id: 'picnic',
+    category: 'walk',
+    bg: 'linear-gradient(160deg,#0a1500 0%,#1a2800 40%,#080f00 100%)',
+    emoji: '🧺',
+    emojiSize: '160px',
+    accentColor: '#CCFF00',
+    badge: { text: '🌿 户外活动', bg: '#CCFF00', color: '#111' },
+    title: '城市微醺\n野餐节',
+    desc: '带上你的酒，找一片草地，认识同城有趣的灵魂，一起在城市里寻找诗意',
+    time: '本周日 14:00',
+    price: '免费',
+    priceColor: '#CCFF00',
+    btnText: '我要去',
+    btnBg: '#CCFF00',
+    btnColor: '#111',
+    link: 'activity-picnic.html'
+  },
+  {
+    id: 'truth',
+    category: 'game',
+    bg: 'linear-gradient(160deg,#200010 0%,#400025 40%,#180008 100%)',
+    emoji: '🃏',
+    emojiSize: '160px',
+    accentColor: '#FF5C00',
+    badge: { text: '🃏 欢乐游戏', bg: '#FF5C00', color: '#fff' },
+    title: '真心话大冒险\n酒版',
+    desc: '喝酒版真心话大冒险，不喝就说，说了就喝，笑到停不下来，认识新朋友',
+    time: '每周五 20:00',
+    price: '¥39',
+    priceColor: '#FF5C00',
+    btnText: '我要玩',
+    btnBg: '#FF5C00',
+    btnColor: '#fff',
+    link: 'activity-truth.html'
+  },
+]
+
+let currentIdx = 0
+let filteredList = [...activities]
+let startY = 0
+let isDragging = false
+let dragOffset = 0
+
+function renderCards(list) {
+  const container = document.getElementById('card-container')
+  // 清除旧卡片（保留 side-dots）
+  container.querySelectorAll('.activity-card').forEach(c => c.remove())
+
+  list.forEach((act, i) => {
+    const card = document.createElement('div')
+    card.className = 'activity-card'
+    card.dataset.index = i
+
+    const titleLines = act.title.split('\n')
+
+    card.innerHTML = `
+      <div class="card-bg" style="background:${act.bg};">
+        <div style="
+          position:absolute;inset:0;
+          display:flex;align-items:center;justify-content:center;
+          padding-bottom:40%;
+        ">
+          <span style="font-size:${act.emojiSize};filter:drop-shadow(0 8px 40px ${act.accentColor}99);line-height:1;">
+            ${act.emoji}
+          </span>
+        </div>
+      </div>
+      <div class="card-overlay"></div>
+      <div class="card-content">
+        <div class="card-badge" style="background:${act.badge.bg};color:${act.badge.color};">
+          ${act.badge.text}
+        </div>
+        <div class="card-title">
+          ${titleLines.map(l => `<div>${l}</div>`).join('')}
+        </div>
+        <div class="card-desc">${act.desc}</div>
+        <div class="card-footer">
+          <div class="card-meta">
+            <div class="card-time">🕗 ${act.time}</div>
+            <div class="card-price" style="color:${act.priceColor};text-shadow:0 0 12px ${act.priceColor}88;">
+              ${act.price}
+            </div>
+          </div>
+          <button class="card-btn" style="background:${act.btnBg};color:${act.btnColor};box-shadow:0 0 20px ${act.btnBg}66;"
+            onclick="event.stopPropagation();goDetail('${act.link}')">
+            ${act.btnText}
+          </button>
+        </div>
+      </div>
+    `
+
+    card.onclick = () => goDetail(act.link)
+    container.appendChild(card)
+  })
+
+  renderDots(list.length)
+  updatePositions(false)
+}
+
+function renderDots(count) {
+  const dots = document.getElementById('side-dots')
+  dots.innerHTML = ''
+  for (let i = 0; i < count; i++) {
+    const d = document.createElement('div')
+    d.className = 'side-dot' + (i === currentIdx ? ' active' : '')
+    dots.appendChild(d)
+  }
+}
+
+function updatePositions(animate = true) {
+  const h = document.getElementById('card-container').offsetHeight
+  document.querySelectorAll('.activity-card').forEach((card, i) => {
+    const offset = (i - currentIdx) * h + dragOffset
+    card.style.transition = animate ? 'transform .45s cubic-bezier(.4,0,.2,1)' : 'none'
+    card.style.transform = `translateY(${offset}px)`
+  })
+  document.querySelectorAll('.side-dot').forEach((d, i) => {
+    d.classList.toggle('active', i === currentIdx)
+  })
+}
+
+function goDetail(link) {
+  sessionStorage.setItem('activitiesIdx', currentIdx)
+  location.href = link
+}
+
+function filterCards(cat, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'))
+  btn.classList.add('active')
+  currentIdx = 0
+  dragOffset = 0
+  filteredList = cat === 'all' ? [...activities] : activities.filter(a => a.category === cat)
+  renderCards(filteredList)
+}
+
+// 触摸滑动
+const container = document.getElementById('card-container')
+
+container.addEventListener('touchstart', e => {
+  startY = e.touches[0].clientY
+  isDragging = true
+}, { passive: true })
+
+container.addEventListener('touchmove', e => {
+  if (!isDragging) return
+  dragOffset = e.touches[0].clientY - startY
+  updatePositions(false)
+}, { passive: true })
+
+container.addEventListener('touchend', e => {
+  if (!isDragging) return
+  isDragging = false
+  const diff = startY - e.changedTouches[0].clientY
+  if (Math.abs(diff) > 60) {
+    if (diff > 0) currentIdx = Math.min(currentIdx + 1, filteredList.length - 1)
+    else currentIdx = Math.max(currentIdx - 1, 0)
+  }
+  dragOffset = 0
+  updatePositions(true)
+})
+
+// 鼠标滚轮
+container.addEventListener('wheel', e => {
+  e.preventDefault()
+  if (e.deltaY > 30) currentIdx = Math.min(currentIdx + 1, filteredList.length - 1)
+  else if (e.deltaY < -30) currentIdx = Math.max(currentIdx - 1, 0)
+  updatePositions(true)
+}, { passive: false })
+
+// 初始化，恢复上次位置
+const savedIdx = sessionStorage.getItem('activitiesIdx')
+if (savedIdx !== null) {
+  currentIdx = parseInt(savedIdx)
+  sessionStorage.removeItem('activitiesIdx')
+}
+renderCards(filteredList)
+</script>
+</body>
+</html>

@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>喝了吗 · 发布</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="db.js"></script>
+  <style>
+    ::-webkit-scrollbar { display: none; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body { height: 100%; margin: 0; }
+    body {
+      background: linear-gradient(180deg, #03001B 27%, #030066 100%);
+      color: #fff;
+      font-family: "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+      max-width: 430px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* 顶部导航 */
+    .top-nav {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 52px 16px 14px;
+      background: linear-gradient(180deg, rgba(3,0,27,0.98) 0%, transparent 100%);
+    }
+
+    /* 滚动内容区 */
+    #scroll-area {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      padding: 0 16px 24px;
+    }
+
+    /* 上传区域 */
+    .upload-zone {
+      border: 1.5px dashed rgba(204,255,0,0.35);
+      border-radius: 16px;
+      background: rgba(204,255,0,0.04);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: all .2s;
+      position: relative;
+      overflow: hidden;
+    }
+    .upload-zone:active {
+      background: rgba(204,255,0,0.08);
+      border-color: rgba(204,255,0,0.6);
+    }
+
+    /* 媒体预览网格 */
+    .media-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .media-thumb {
+      aspect-ratio: 1;
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+      background: rgba(255,255,255,0.06);
+    }
+    .media-thumb img,
+    .media-thumb video {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .media-thumb .remove-btn {
+      position: absolute;
+      top: 4px; right: 4px;
+      width: 20px; height: 20px;
+      border-radius: 50%;
+      background: rgba(0,0,0,0.7);
+      border: none;
+      color: #fff;
+      font-size: 12px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+    }
+    .media-thumb .video-badge {
+      position: absolute;
+      bottom: 4px; left: 4px;
+      background: rgba(0,0,0,0.6);
+      border-radius: 4px;
+      padding: 2px 5px;
+      font-size: 10px;
+      color: #fff;
+    }
+    .add-more {
+      aspect-ratio: 1;
+      border-radius: 10px;
+      border: 1.5px dashed rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.04);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      font-size: 24px;
+      color: rgba(255,255,255,0.3);
+      transition: all .2s;
+    }
+    .add-more:active { background: rgba(255,255,255,0.08); }
+
+    /* 文本输入 */
+    .content-input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #fff;
+      font-size: 15px;
+      line-height: 1.7;
+      resize: none;
+      font-family: "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+      min-height: 100px;
+    }
+    .content-input::placeholder { color: rgba(255,255,255,0.25); }
+
+    /* 分区标题 */
+    .section-label {
+      font-size: 11px;
+      color: rgba(255,255,255,0.35);
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    /* Tag 胶囊 */
+    .tag-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid;
+      transition: all .2s;
+      white-space: nowrap;
+    }
+    .tag-chip.selected {
+      font-weight: 700;
+    }
+
+    /* 地址行 */
+    .location-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .location-row:active { background: rgba(255,255,255,0.08); }
+
+    /* 底部发布栏 */
+    #publish-bar {
+      flex-shrink: 0;
+      padding: 12px 16px 28px;
+      background: rgba(3,0,27,0.95);
+      backdrop-filter: blur(20px);
+      border-top: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .publish-btn {
+      flex: 1;
+      height: 48px;
+      background: #CCFF00;
+      border: none;
+      border-radius: 14px;
+      font-size: 16px;
+      font-weight: 900;
+      color: #0a0a0a;
+      cursor: pointer;
+      box-shadow: 0 0 20px rgba(204,255,0,0.4);
+      transition: transform .15s, box-shadow .15s;
+      position: relative;
+      overflow: hidden;
+    }
+    .publish-btn:active { transform: scale(0.97); }
+    .publish-btn::before {
+      content: '';
+      position: absolute;
+      top: 0; left: -60%;
+      width: 40%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+      animation: shimmer 2.5s ease-in-out infinite;
+    }
+    @keyframes shimmer { 0%{left:-60%} 100%{left:160%} }
+    .publish-btn:disabled {
+      background: rgba(255,255,255,0.1);
+      color: rgba(255,255,255,0.3);
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+    .publish-btn:disabled::before { display: none; }
+
+    /* 成功弹窗 */
+    #success-toast {
+      position: fixed;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%) scale(0.85);
+      background: rgba(8,0,40,0.96);
+      border: 1px solid rgba(204,255,0,0.4);
+      border-radius: 20px;
+      padding: 28px 32px;
+      text-align: center;
+      z-index: 999;
+      opacity: 0;
+      pointer-events: none;
+      transition: all .3s cubic-bezier(.34,1.56,.64,1);
+      backdrop-filter: blur(20px);
+      min-width: 240px;
+    }
+    #success-toast.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+      pointer-events: auto;
+    }
+
+    /* 字数统计 */
+    .char-count {
+      font-size: 11px;
+      color: rgba(255,255,255,0.25);
+      text-align: right;
+      margin-top: 4px;
+    }
+    .char-count.warn { color: #FF5C00; }
+  </style>
+</head>
+<body>
+
+<!-- 顶部导航 -->
+<div class="top-nav">
+  <button onclick="goBack()" style="
+    width:36px;height:36px;border-radius:50%;
+    background:rgba(255,255,255,0.08);
+    border:1px solid rgba(255,255,255,0.12);
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;font-size:16px;color:#fff;
+  ">←</button>
+  <div style="font-size:16px;font-weight:800;">发布动态</div>
+  <div style="width:36px;"></div>
+</div>
+
+<!-- 滚动内容区 -->
+<div id="scroll-area">
+
+  <!-- ① 媒体上传区 -->
+  <div style="margin-bottom:20px;">
+
+    <!-- 空状态：大上传区 -->
+    <div id="upload-empty" class="upload-zone" style="height:180px;" onclick="triggerUpload()">
+      <div style="font-size:40px;">📸</div>
+      <div style="font-size:14px;font-weight:700;color:rgba(255,255,255,0.7);">添加图片 / 视频</div>
+      <div style="font-size:12px;color:rgba(255,255,255,0.3);">最多 9 张图片 或 1 段视频</div>
+    </div>
+
+    <!-- 有内容：网格预览 -->
+    <div id="media-grid-wrap" style="display:none;">
+      <div class="media-grid" id="media-grid"></div>
+    </div>
+
+    <!-- 隐藏的 file input -->
+    <input type="file" id="file-input" accept="image/*,video/*" multiple
+      style="display:none;" onchange="handleFiles(this.files)" />
+  </div>
+
+  <!-- ② 标题 + 配文输入 -->
+  <div style="
+    background:rgba(255,255,255,0.04);
+    border:1px solid rgba(255,255,255,0.08);
+    border-radius:16px;
+    padding:14px;
+    margin-bottom:20px;
+  ">
+    <!-- 标题输入 -->
+    <div style="margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.07);">
+      <input
+        id="title-input"
+        type="text"
+        placeholder="添加标题（最多15字）"
+        maxlength="15"
+        oninput="onTitleInput()"
+        style="
+          width:100%;background:transparent;border:none;outline:none;
+          color:#fff;font-size:16px;font-weight:700;
+          font-family:'PingFang SC','Helvetica Neue',Arial,sans-serif;
+        "
+      />
+      <div class="char-count" id="title-count">0 / 15</div>
+    </div>
+    <textarea
+      id="content-input"
+      class="content-input"
+      placeholder="分享你的微醺时刻... 🍹"
+      maxlength="500"
+      oninput="onContentInput()"
+    ></textarea>
+    <div class="char-count" id="char-count">0 / 500</div>
+
+    <!-- 已选 tag 展示区 -->
+    <div id="selected-tags-area" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.06);">
+      <div id="selected-tags-list" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+    </div>
+  </div>
+
+  <!-- ③ 活动 Tag -->
+  <div style="margin-bottom:20px;">
+    <div class="section-label">📌 关联活动</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;" id="event-tags">
+      <div class="tag-chip" data-type="event" data-value="酒吧最美拖鞋选举"
+        style="background:rgba(255,20,147,0.1);border-color:rgba(255,20,147,0.35);color:#FF1493;"
+        onclick="toggleTag(this)">
+        🩴 酒吧最美拖鞋选举
+      </div>
+      <div class="tag-chip" data-type="event" data-value="酒鬼地图"
+        style="background:rgba(204,255,0,0.08);border-color:rgba(204,255,0,0.3);color:#CCFF00;"
+        onclick="toggleTag(this)">
+        🗺️ 酒鬼地图
+      </div>
+      <div class="tag-chip" data-type="event" data-value="酒精疗养院派对"
+        style="background:rgba(123,47,255,0.1);border-color:rgba(123,47,255,0.35);color:#C084FC;"
+        onclick="toggleTag(this)">
+        🎵 酒精疗养院派对
+      </div>
+      <div class="tag-chip" data-type="event" data-value="粤语金曲夜"
+        style="background:rgba(255,214,0,0.1);border-color:rgba(255,214,0,0.3);color:#FFD600;"
+        onclick="toggleTag(this)">
+        🎤 粤语金曲夜
+      </div>
+      <div class="tag-chip" data-type="event" data-value="微醺社交局"
+        style="background:rgba(0,240,255,0.08);border-color:rgba(0,240,255,0.25);color:#00F0FF;"
+        onclick="toggleTag(this)">
+        🥂 微醺社交局
+      </div>
+    </div>
+  </div>
+
+  <!-- ④ 酒吧地址 Tag -->
+  <div style="margin-bottom:20px;">
+    <div class="section-label">🍺 关联酒吧</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;" id="bar-tags">
+      <div class="tag-chip" data-type="bar" data-value="NEON 霓虹酒馆"
+        style="background:rgba(255,92,0,0.1);border-color:rgba(255,92,0,0.3);color:#FF5C00;"
+        onclick="toggleTag(this)">
+        📍 NEON 霓虹酒馆
+      </div>
+      <div class="tag-chip" data-type="bar" data-value="Cyber Bar 赛博酒吧"
+        style="background:rgba(0,240,255,0.08);border-color:rgba(0,240,255,0.25);color:#00F0FF;"
+        onclick="toggleTag(this)">
+        📍 Cyber Bar 赛博酒吧
+      </div>
+      <div class="tag-chip" data-type="bar" data-value="Pink Moon 粉月酒廊"
+        style="background:rgba(255,105,180,0.1);border-color:rgba(255,105,180,0.3);color:#FF69B4;"
+        onclick="toggleTag(this)">
+        📍 Pink Moon 粉月酒廊
+      </div>
+      <div class="tag-chip" data-type="bar" data-value="深夜食堂·酒馆"
+        style="background:rgba(255,214,0,0.08);border-color:rgba(255,214,0,0.25);color:#FFD600;"
+        onclick="toggleTag(this)">
+        📍 深夜食堂·酒馆
+      </div>
+      <div class="tag-chip" data-type="bar" data-value="The Vault 金库酒吧"
+        style="background:rgba(212,175,55,0.1);border-color:rgba(212,175,55,0.3);color:#D4AF37;"
+        onclick="toggleTag(this)">
+        📍 The Vault 金库酒吧
+      </div>
+    </div>
+  </div>
+
+  <!-- ⑤ 自定义位置 -->
+  <div style="margin-bottom:20px;">
+    <div class="section-label">📍 添加位置</div>
+    <div class="location-row" onclick="toggleLocation()">
+      <span style="font-size:20px;">📍</span>
+      <div style="flex:1;">
+        <div style="font-size:13px;font-weight:600;color:rgba(255,255,255,0.7);" id="location-text">点击添加位置</div>
+        <div style="font-size:11px;color:rgba(255,255,255,0.3);margin-top:2px;">让更多附近的人看到你的动态</div>
+      </div>
+      <span style="font-size:16px;color:rgba(255,255,255,0.3);" id="location-arrow">›</span>
+    </div>
+  </div>
+
+  <!-- ⑥ 可见范围 -->
+  <div style="margin-bottom:8px;">
+    <div class="section-label">👁️ 可见范围</div>
+    <div style="display:flex;gap:8px;">
+      <div class="tag-chip selected" id="vis-public" data-vis="public"
+        style="background:rgba(204,255,0,0.15);border-color:#CCFF00;color:#CCFF00;"
+        onclick="setVisibility('public')">
+        🌍 公开
+      </div>
+      <div class="tag-chip" id="vis-friends" data-vis="friends"
+        style="background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.15);color:rgba(255,255,255,0.5);"
+        onclick="setVisibility('friends')">
+        👥 仅好友
+      </div>
+      <div class="tag-chip" id="vis-private" data-vis="private"
+        style="background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.15);color:rgba(255,255,255,0.5);"
+        onclick="setVisibility('private')">
+        🔒 仅自己
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- 底部发布栏 -->
+<div id="publish-bar">
+  <!-- 安全提示 -->
+  <div style="
+    position:absolute;bottom:100%;left:0;right:0;
+    padding:6px 16px;
+    background:rgba(3,0,27,0.9);
+    backdrop-filter:blur(12px);
+    border-top:1px solid rgba(255,255,255,0.06);
+    display:flex;align-items:center;gap:6px;
+  ">
+    <span style="font-size:12px;flex-shrink:0;">🍺</span>
+    <span style="font-size:10px;color:rgba(255,255,255,0.3);line-height:1.4;">
+      请理性饮酒，适量为宜。发布内容请遵守社区规范，禁止宣扬过量饮酒。
+    </span>
+  </div>
+  <button style="
+    width:44px;height:44px;border-radius:12px;
+    background:rgba(255,255,255,0.06);
+    border:1px solid rgba(255,255,255,0.1);
+    display:flex;align-items:center;justify-content:center;
+    font-size:20px;cursor:pointer;flex-shrink:0;
+  " onclick="triggerUpload()" title="添加图片">📷</button>
+
+  <button class="publish-btn" id="publish-btn" onclick="doPublish()" disabled>
+    发布动态
+  </button>
+</div>
+
+<!-- 成功弹窗 -->
+<div id="success-toast">
+  <div style="font-size:48px;margin-bottom:12px;">🎉</div>
+  <div style="font-size:18px;font-weight:900;margin-bottom:6px;">发布成功！</div>
+  <div style="font-size:13px;color:rgba(255,255,255,0.5);margin-bottom:20px;">你的动态已进入帖子流</div>
+  <button onclick="afterPublish()" style="
+    width:100%;height:42px;
+    background:#CCFF00;border:none;border-radius:10px;
+    font-size:14px;font-weight:800;color:#0a0a0a;
+    cursor:pointer;
+  ">查看帖子流 →</button>
+</div>
+
+<script>
+// ============================================================
+// 状态
+// ============================================================
+let mediaFiles = []       // 已选媒体文件
+let selectedTags = []     // 已选 tag
+let locationEnabled = false
+let visibility = 'public'
+const MAX_IMAGES = 9
+
+// ============================================================
+// 媒体上传
+// ============================================================
+function triggerUpload() {
+  document.getElementById('file-input').click()
+}
+
+function handleFiles(files) {
+  const arr = Array.from(files)
+  // 视频只能选1个
+  const hasVideo = mediaFiles.some(f => f.type.startsWith('video/'))
+  const newVideo = arr.find(f => f.type.startsWith('video/'))
+
+  if (newVideo && (hasVideo || mediaFiles.length > 0)) {
+    alert('视频只能单独发布，不能与图片混合')
+    return
+  }
+  if (newVideo) {
+    mediaFiles = [newVideo]
+  } else {
+    const remaining = MAX_IMAGES - mediaFiles.length
+    mediaFiles = [...mediaFiles, ...arr.slice(0, remaining)]
+  }
+
+  renderMediaGrid()
+  checkPublishable()
+}
+
+function renderMediaGrid() {
+  const grid = document.getElementById('media-grid')
+  const empty = document.getElementById('upload-empty')
+  const wrap = document.getElementById('media-grid-wrap')
+
+  if (mediaFiles.length === 0) {
+    empty.style.display = 'flex'
+    wrap.style.display = 'none'
+    return
+  }
+
+  empty.style.display = 'none'
+  wrap.style.display = 'block'
+  grid.innerHTML = ''
+
+  mediaFiles.forEach((file, i) => {
+    const thumb = document.createElement('div')
+    thumb.className = 'media-thumb'
+
+    const url = URL.createObjectURL(file)
+    if (file.type.startsWith('video/')) {
+      thumb.innerHTML = `
+        <video src="${url}" style="width:100%;height:100%;object-fit:cover;"></video>
+        <div class="video-badge">🎬 视频</div>
+        <button class="remove-btn" onclick="removeMedia(${i})">✕</button>
+      `
+    } else {
+      thumb.innerHTML = `
+        <img src="${url}" />
+        <button class="remove-btn" onclick="removeMedia(${i})">✕</button>
+      `
+    }
+    grid.appendChild(thumb)
+  })
+
+  // 加号按钮（图片未满9张时显示）
+  const isVideo = mediaFiles[0]?.type.startsWith('video/')
+  if (!isVideo && mediaFiles.length < MAX_IMAGES) {
+    const addBtn = document.createElement('div')
+    addBtn.className = 'add-more'
+    addBtn.textContent = '+'
+    addBtn.onclick = triggerUpload
+    grid.appendChild(addBtn)
+  }
+}
+
+function removeMedia(idx) {
+  mediaFiles.splice(idx, 1)
+  renderMediaGrid()
+  checkPublishable()
+}
+
+// ============================================================
+// 标题输入
+// ============================================================
+function onTitleInput() {
+  const input = document.getElementById('title-input')
+  const count = document.getElementById('title-count')
+  const len = input.value.length
+  count.textContent = `${len} / 15`
+  count.className = 'char-count' + (len >= 15 ? ' warn' : '')
+  checkPublishable()
+}
+
+// ============================================================
+// 配文输入
+// ============================================================
+function onContentInput() {
+  const input = document.getElementById('content-input')
+  const count = document.getElementById('char-count')
+  const len = input.value.length
+  count.textContent = `${len} / 500`
+  count.className = 'char-count' + (len > 450 ? ' warn' : '')
+  checkPublishable()
+}
+
+// ============================================================
+// Tag 选择
+// ============================================================
+function toggleTag(el) {
+  const value = el.dataset.value
+  const type = el.dataset.type
+  const idx = selectedTags.findIndex(t => t.value === value)
+
+  if (idx >= 0) {
+    // 取消选中
+    selectedTags.splice(idx, 1)
+    el.style.opacity = '1'
+    el.style.transform = ''
+    el.style.boxShadow = ''
+  } else {
+    // 选中
+    selectedTags.push({ type, value })
+    el.style.opacity = '1'
+    el.style.transform = 'scale(1.04)'
+    el.style.boxShadow = '0 0 12px rgba(204,255,0,0.3)'
+    // 加勾
+    if (!el.querySelector('.check')) {
+      const check = document.createElement('span')
+      check.className = 'check'
+      check.textContent = ' ✓'
+      check.style.color = '#CCFF00'
+      el.appendChild(check)
+    }
+  }
+
+  // 如果取消，移除勾
+  if (idx >= 0) {
+    const check = el.querySelector('.check')
+    if (check) check.remove()
+    el.style.boxShadow = ''
+    el.style.transform = ''
+  }
+
+  renderSelectedTags()
+  checkPublishable()
+}
+
+function renderSelectedTags() {
+  const area = document.getElementById('selected-tags-area')
+  const list = document.getElementById('selected-tags-list')
+
+  if (selectedTags.length === 0) {
+    area.style.display = 'none'
+    return
+  }
+
+  area.style.display = 'block'
+  list.innerHTML = selectedTags.map(t => `
+    <span style="
+      display:inline-flex;align-items:center;gap:4px;
+      background:rgba(204,255,0,0.1);
+      border:1px solid rgba(204,255,0,0.3);
+      border-radius:999px;padding:3px 10px;
+      font-size:12px;color:#CCFF00;font-weight:600;
+    ">${t.type === 'bar' ? '📍' : '🏷️'} ${t.value}</span>
+  `).join('')
+}
+
+// ============================================================
+// 位置（真实 GPS 定位）
+// ============================================================
+let realLocation = null
+
+function toggleLocation() {
+  const text = document.getElementById('location-text')
+  const arrow = document.getElementById('location-arrow')
+
+  if (locationEnabled) {
+    // 取消定位
+    locationEnabled = false
+    realLocation = null
+    text.textContent = '点击添加位置'
+    text.style.color = 'rgba(255,255,255,0.7)'
+    arrow.textContent = '›'
+    arrow.style.color = 'rgba(255,255,255,0.3)'
+    return
+  }
+
+  // 获取真实定位
+  text.textContent = '定位中...'
+  text.style.color = 'rgba(255,255,255,0.5)'
+
+  if (!navigator.geolocation) {
+    text.textContent = '当前环境不支持定位'
+    return
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    async pos => {
+      const { latitude: lat, longitude: lng } = pos.coords
+      locationEnabled = true
+      realLocation = { lat, lng }
+
+      // 用 Nominatim 逆地理编码（免费，无需 key）
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&accept-language=zh`,
+          { headers: { 'Accept-Language': 'zh-CN' } }
+        )
+        const data = await res.json()
+        const addr = data.address
+        // 拼接：城市 + 区 + 街道
+        const parts = [
+          addr.city || addr.town || addr.county || '',
+          addr.suburb || addr.district || addr.neighbourhood || '',
+          addr.road || ''
+        ].filter(Boolean)
+        const locationStr = parts.join(' · ') || `${lat.toFixed(4)}, ${lng.toFixed(4)}`
+        realLocation.label = locationStr
+        text.textContent = '📍 ' + locationStr
+        text.style.color = '#CCFF00'
+        arrow.textContent = '✓'
+        arrow.style.color = '#CCFF00'
+      } catch {
+        // 逆地理编码失败，直接显示坐标
+        const locationStr = `${lat.toFixed(4)}°N, ${lng.toFixed(4)}°E`
+        realLocation.label = locationStr
+        text.textContent = '📍 ' + locationStr
+        text.style.color = '#CCFF00'
+        arrow.textContent = '✓'
+        arrow.style.color = '#CCFF00'
+      }
+    },
+    err => {
+      locationEnabled = false
+      text.textContent = err.code === 1 ? '定位权限被拒绝' : '定位失败，请重试'
+      text.style.color = 'rgba(255,92,0,0.8)'
+      arrow.textContent = '›'
+    },
+    { enableHighAccuracy: true, timeout: 8000 }
+  )
+}
+
+// ============================================================
+// 可见范围
+// ============================================================
+function setVisibility(type) {
+  visibility = type
+  ;['public','friends','private'].forEach(v => {
+    const el = document.getElementById(`vis-${v}`)
+    if (v === type) {
+      el.style.background = 'rgba(204,255,0,0.15)'
+      el.style.borderColor = '#CCFF00'
+      el.style.color = '#CCFF00'
+    } else {
+      el.style.background = 'rgba(255,255,255,0.05)'
+      el.style.borderColor = 'rgba(255,255,255,0.15)'
+      el.style.color = 'rgba(255,255,255,0.5)'
+    }
+  })
+}
+
+// ============================================================
+// 发布按钮状态
+// ============================================================
+function checkPublishable() {
+  const title = document.getElementById('title-input').value.trim()
+  const content = document.getElementById('content-input').value.trim()
+  const btn = document.getElementById('publish-btn')
+  // 标题必填，内容或图片至少有一个
+  const canPublish = title.length > 0 && (content.length > 0 || mediaFiles.length > 0)
+  btn.disabled = !canPublish
+}
+
+// ============================================================
+// 发布
+// ============================================================
+function doPublish() {
+  const content = document.getElementById('content-input').value.trim()
+  const btn = document.getElementById('publish-btn')
+
+  btn.textContent = '发布中...'
+  btn.disabled = true
+
+  // 把所有图片转成 base64，再存储
+  const toBase64 = file => new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = e => resolve(e.target.result)
+    reader.onerror = reject
+    reader.readAsDataURL(file)
+  })
+
+  Promise.all(mediaFiles.map(toBase64)).then(async base64List => {
+    const userAvatar = localStorage.getItem('userAvatar') || 'avatars/avatar-33.svg'
+    const title = document.getElementById('title-input').value.trim()
+
+    try {
+      // 优先用云数据库
+      await publishPost({
+        title,
+        content,
+        media: base64List,
+        tags: selectedTags,
+        location: locationEnabled && realLocation ? realLocation.label : null,
+        visibility,
+      })
+    } catch (e) {
+      // 云端失败，降级到 localStorage
+      console.warn('云端发布失败，使用本地存储:', e)
+      const post = {
+        id: Date.now(),
+        author: { name: '卤蛋', avatar: userAvatar },
+        title,
+        content,
+        media: base64List,
+        tags: selectedTags,
+        location: locationEnabled && realLocation ? realLocation.label : null,
+        visibility,
+        time: '刚刚',
+        likes: 0,
+        comments: 0,
+      }
+      const posts = JSON.parse(localStorage.getItem('userPosts') || '[]')
+      posts.unshift(post)
+      try { localStorage.setItem('userPosts', JSON.stringify(posts.slice(0, 20))) } catch(e2) {}
+    }
+
+    document.getElementById('success-toast').classList.add('show')
+  }).catch(() => {
+    btn.textContent = '发布动态'
+    btn.disabled = false
+    alert('图片处理失败，请重试')
+  })
+}
+
+function afterPublish() {
+  // 跳回首页帖子流
+  window.parent.postMessage({ action: 'switchPage', index: 0 }, '*')
+}
+
+function goBack() {
+  window.parent.postMessage({ action: 'switchPage', index: 0 }, '*')
+}
+</script>
+</body>
+</html>

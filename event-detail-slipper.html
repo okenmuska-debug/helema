@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>喝了吗 · 酒吧最美拖鞋选举</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    ::-webkit-scrollbar { display: none; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      height: 100%;
+    }
+
+    body {
+      background: linear-gradient(180deg, #03001B 27%, #030066 100%);
+      color: #fff;
+      font-family: "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+      max-width: 430px;
+      margin: 0 auto;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 内容区可滚动 */
+    #scroll-content {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+    }
+    #scroll-content::-webkit-scrollbar { display: none; }
+
+    /* 毛玻璃 */
+    .glass {
+      background: rgba(255,255,255,0.05);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.09);
+    }
+
+    /* 头图 */
+    #hero {
+      position: relative;
+      height: 45vh;
+      min-height: 280px;
+      overflow: hidden;
+    }
+    #hero img {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      display: block;
+      filter: brightness(.72) saturate(1.15);
+    }
+    /* 无缝渐变遮罩 */
+    #hero::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        to bottom,
+        rgba(3,0,27,0)   0%,
+        rgba(3,0,27,0)   35%,
+        rgba(3,0,27,.55) 65%,
+        #03001B          100%
+      );
+      pointer-events: none;
+    }
+
+    /* 悬浮导航按钮 */
+    .hero-btn {
+      position: absolute;
+      top: 52px;
+      width: 38px; height: 38px;
+      border-radius: 50%;
+      background: rgba(0,0,0,.45);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,.15);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; z-index: 20; color: #fff; font-size: 18px;
+      transition: background .2s;
+    }
+    .hero-btn:active { background: rgba(255,20,147,.25); }
+
+    /* 霓虹粉发光 */
+    .glow-pink { text-shadow: 0 0 12px #FF1493, 0 0 24px rgba(255,20,147,.4); }
+    .glow-neon  { text-shadow: 0 0 10px #CCFF00, 0 0 20px rgba(204,255,0,.4); }
+
+    /* 酸性标签横滚 */
+    .tag-scroll {
+      display: flex; gap: 8px;
+      overflow-x: auto; scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+    .tag-scroll::-webkit-scrollbar { display: none; }
+
+    /* 亮点列表项 */
+    .highlight-item {
+      display: flex; gap: 14px; align-items: flex-start;
+      padding: 14px;
+      background: rgba(255,255,255,.04);
+      border: 1px solid rgba(255,255,255,.07);
+      border-radius: 14px;
+      margin-bottom: 8px;
+    }
+    .highlight-emoji {
+      width: 44px; height: 44px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; flex-shrink: 0;
+    }
+
+    /* 照片墙 */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .gallery-grid img {
+      width: 100%; border-radius: 14px;
+      object-fit: cover; display: block;
+    }
+
+    /* 底部购票栏 */
+    #sticky-cta {
+      flex-shrink: 0;
+      width: 100%;
+      padding: 14px 20px 30px;
+      background: rgba(3,0,27,.88);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border-top: 1px solid rgba(255,255,255,.08);
+      display: flex; align-items: center; gap: 16px;
+      z-index: 100;
+    }
+
+    /* 购票按钮扫光 */
+    .buy-btn {
+      flex: 1; height: 52px;
+      background: #CCFF00;
+      border: none; border-radius: 14px;
+      font-size: 15px; font-weight: 900; color: #0a0a0a;
+      cursor: pointer; letter-spacing: .5px;
+      box-shadow: 0 0 28px rgba(204,255,0,.45), 0 4px 16px rgba(0,0,0,.3);
+      transition: transform .15s, box-shadow .15s;
+      position: relative; overflow: hidden;
+    }
+    .buy-btn:active { transform: scale(.97); }
+    .buy-btn::before {
+      content: '';
+      position: absolute; top: 0; left: -60%;
+      width: 40%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.4), transparent);
+      animation: shimmer 2.4s ease-in-out infinite;
+    }
+    @keyframes shimmer { 0%{left:-60%} 100%{left:160%} }
+
+    /* 入场动画 */
+    @keyframes fadeUp {
+      from { opacity:0; transform:translateY(18px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+    .fu  { animation: fadeUp .4s ease both; }
+    .fu2 { animation: fadeUp .4s .07s ease both; }
+    .fu3 { animation: fadeUp .4s .14s ease both; }
+    .fu4 { animation: fadeUp .4s .21s ease both; }
+    .fu5 { animation: fadeUp .4s .28s ease both; }
+
+    /* 倒计时 */
+    .cd-box {
+      background: rgba(255,20,147,.1);
+      border: 1px solid rgba(255,20,147,.3);
+      border-radius: 8px; padding: 5px 10px; text-align: center;
+    }
+
+    /* 进度条 */
+    .progress-bar {
+      height: 5px; border-radius: 3px;
+      background: rgba(255,255,255,.08); overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%; border-radius: 3px;
+      background: linear-gradient(90deg, #FF1493, #CCFF00);
+      box-shadow: 0 0 8px rgba(255,20,147,.5);
+      transition: width 1.2s cubic-bezier(.34,1.56,.64,1);
+    }
+  </style>
+  <script src="https://mcp.figma.com/mcp/html-to-design/capture.js" async></script>
+  <script>
+    window.addEventListener('load', () => {
+      document.documentElement.style.height = 'auto';
+      document.body.style.height = 'auto';
+      document.body.style.minHeight = document.body.scrollHeight + 'px';
+    });
+  </script>
+</head>
+<body>
+<div id="scroll-content">
+
+<!-- ============================================================
+     1. 沉浸式头图
+     ============================================================ -->
+<div id="hero">
+  <img src="最美拖鞋选举.png" alt="活动海报" />
+
+  <!-- 返回 -->
+  <button class="hero-btn" style="left:16px;" onclick="history.back()">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+  </button>
+
+  <!-- 分享 -->
+  <button class="hero-btn" style="right:16px;">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+      <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
+      <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+    </svg>
+  </button>
+
+  <!-- 头图内叠加标题 -->
+  <div style="position:absolute;bottom:22px;left:16px;right:16px;z-index:5;">
+    <span style="background:linear-gradient(90deg,#FF1493,#9B00FF);color:#fff;font-size:11px;font-weight:900;border-radius:999px;padding:4px 12px;letter-spacing:1px;display:inline-block;margin-bottom:8px;box-shadow:0 0 14px rgba(255,20,147,.5);">🔥 广东限定</span>
+    <h1 style="font-size:30px;font-weight:900;letter-spacing:-1px;color:#fff;line-height:1.1;text-shadow:0 2px 20px rgba(0,0,0,.7);">酒吧最美<br/>拖鞋选举</h1>
+  </div>
+</div>
+
+<!-- ============================================================
+     2. 核心信息区
+     ============================================================ -->
+<div class="fu" style="padding:16px 16px 0;">
+
+  <!-- 酸性标签横滚 -->
+  <div class="tag-scroll" style="margin-bottom:16px;">
+    <span style="background:rgba(255,20,147,.12);border:1px solid rgba(255,20,147,.35);border-radius:999px;padding:4px 12px;font-size:11px;font-weight:700;color:#FF1493;white-space:nowrap;">#穿人字拖送Shot</span>
+    <span style="background:rgba(255,20,147,.12);border:1px solid rgba(255,20,147,.35);border-radius:999px;padding:4px 12px;font-size:11px;font-weight:700;color:#FF1493;white-space:nowrap;">#老广微醺</span>
+    <span style="background:rgba(255,20,147,.12);border:1px solid rgba(255,20,147,.35);border-radius:999px;padding:4px 12px;font-size:11px;font-weight:700;color:#FF1493;white-space:nowrap;">#社交破冰</span>
+    <span style="background:rgba(204,255,0,.08);border:1px solid rgba(204,255,0,.25);border-radius:999px;padding:4px 12px;font-size:11px;font-weight:700;color:#CCFF00;white-space:nowrap;">#粤语金曲</span>
+    <span style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:4px 12px;font-size:11px;font-weight:700;color:rgba(255,255,255,.5);white-space:nowrap;">#广州夜生活</span>
+  </div>
+
+  <!-- 倒计时 -->
+  <div style="display:flex;align-items:center;justify-content:center;gap:8px;background:rgba(255,20,147,.06);border:1px solid rgba(255,20,147,.15);border-radius:14px;padding:12px;margin-bottom:16px;">
+    <span style="font-size:12px;color:rgba(255,255,255,.4);letter-spacing:1px;flex-shrink:0;">距开场</span>
+    <div class="cd-box"><div style="font-size:20px;font-weight:900;color:#FF1493;" id="cd-d">02</div><div style="font-size:9px;color:rgba(255,255,255,.3);">天</div></div>
+    <span style="font-size:18px;color:rgba(255,20,147,.5);font-weight:900;">:</span>
+    <div class="cd-box"><div style="font-size:20px;font-weight:900;color:#FF1493;" id="cd-h">08</div><div style="font-size:9px;color:rgba(255,255,255,.3);">时</div></div>
+    <span style="font-size:18px;color:rgba(255,20,147,.5);font-weight:900;">:</span>
+    <div class="cd-box"><div style="font-size:20px;font-weight:900;color:#FF1493;" id="cd-m">34</div><div style="font-size:9px;color:rgba(255,255,255,.3);">分</div></div>
+    <span style="font-size:18px;color:rgba(255,20,147,.5);font-weight:900;">:</span>
+    <div class="cd-box"><div style="font-size:20px;font-weight:900;color:#FF1493;" id="cd-s">17</div><div style="font-size:9px;color:rgba(255,255,255,.3);">秒</div></div>
+  </div>
+
+  <!-- 时间 -->
+  <div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.06);">
+    <div style="width:34px;height:34px;border-radius:10px;background:rgba(255,20,147,.12);border:1px solid rgba(255,20,147,.2);display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;">📅</div>
+    <div>
+      <div style="font-size:14px;font-weight:700;color:#fff;">本周六 20:00 — 次日 02:00</div>
+      <div style="font-size:11px;color:rgba(255,255,255,.4);margin-top:2px;">2026年3月28日 · 周六</div>
+    </div>
+  </div>
+
+  <!-- 地点 -->
+  <div style="display:flex;align-items:center;gap:12px;padding:12px 0;">
+    <div style="width:34px;height:34px;border-radius:10px;background:rgba(204,255,0,.1);border:1px solid rgba(204,255,0,.2);display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;">📍</div>
+    <div style="flex:1;min-width:0;">
+      <div style="font-size:14px;font-weight:700;color:#fff;">珠江琶醍 XX Livehouse</div>
+      <div style="font-size:11px;color:rgba(255,255,255,.4);margin-top:2px;">广州市天河区 · 珠江琶醍创意园</div>
+    </div>
+    <button style="background:rgba(204,255,0,.12);border:1px solid rgba(204,255,0,.3);border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;color:#CCFF00;cursor:pointer;flex-shrink:0;">导航 →</button>
+  </div>
+
+  <!-- 报名进度 -->
+  <div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:14px;margin-bottom:0;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <span style="font-size:12px;color:rgba(255,255,255,.4);">报名进度</span>
+      <span style="font-size:12px;font-weight:700;color:#FF1493;">已报名 <span style="font-size:16px;font-weight:900;">88</span> / 100 人</span>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progress-fill" style="width:0%;"></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;margin-top:6px;">
+      <span style="font-size:10px;color:rgba(255,255,255,.25);">火速报名中</span>
+      <span style="font-size:10px;color:#FF5C00;font-weight:700;">⚠️ 仅剩 12 张</span>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     3. 主理人卡片
+     ============================================================ -->
+<div class="fu2" style="padding:16px;">
+  <div class="glass" style="border-radius:16px;padding:14px;display:flex;align-items:center;gap:12px;">
+    <!-- 头像 -->
+    <div style="position:relative;flex-shrink:0;">
+      <div style="width:52px;height:52px;border-radius:14px;overflow:hidden;border:2px solid rgba(204,255,0,.5);box-shadow:0 0 12px rgba(204,255,0,.25);">
+        <img src="https://i.pravatar.cc/104?img=57" style="width:100%;height:100%;object-fit:cover;display:block;" />
+      </div>
+      <div style="position:absolute;bottom:2px;right:2px;width:10px;height:10px;border-radius:50%;background:#00FF88;border:2px solid #03001B;"></div>
+    </div>
+    <!-- 信息 -->
+    <div style="flex:1;min-width:0;">
+      <div style="font-size:15px;font-weight:800;color:#fff;margin-bottom:4px;">主理人：靓仔阿强</div>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <span style="background:linear-gradient(90deg,#FFD600,#FF5C00);border-radius:999px;padding:2px 8px;font-size:10px;font-weight:800;color:#111;">🏅 金牌主理人</span>
+        <span style="font-size:11px;color:rgba(255,255,255,.35);">资深酒鬼 / 派对制造机</span>
+      </div>
+    </div>
+    <!-- 关注 -->
+    <button style="background:rgba(204,255,0,.1);border:1px solid rgba(204,255,0,.35);border-radius:999px;padding:7px 14px;font-size:12px;font-weight:700;color:#CCFF00;cursor:pointer;flex-shrink:0;">+ 关注</button>
+  </div>
+</div>
+
+<!-- ============================================================
+     4. 活动亮点
+     ============================================================ -->
+<div class="fu3" style="padding:0 16px 16px;">
+
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+    <span style="display:inline-block;width:3px;height:18px;background:#FF1493;border-radius:2px;box-shadow:0 0 10px #FF1493;flex-shrink:0;"></span>
+    <span style="font-size:16px;font-weight:800;">活动亮点</span>
+  </div>
+
+  <!-- 亮点 1 -->
+  <div class="highlight-item">
+    <div class="highlight-emoji" style="background:rgba(255,20,147,.15);border:1px solid rgba(255,20,147,.25);">🩴</div>
+    <div>
+      <div style="font-size:14px;font-weight:800;color:#fff;margin-bottom:4px;">进场福利</div>
+      <div style="font-size:12px;color:rgba(255,255,255,.5);line-height:1.6;">穿人字拖或洞洞鞋入场，凭鞋立享调酒师特调 Shot 一杯，当晚有效。</div>
+    </div>
+  </div>
+
+  <!-- 亮点 2 -->
+  <div class="highlight-item">
+    <div class="highlight-emoji" style="background:rgba(255,214,0,.12);border:1px solid rgba(255,214,0,.22);">👑</div>
+    <div>
+      <div style="font-size:14px;font-weight:800;color:#fff;margin-bottom:4px;">大奖票选</div>
+      <div style="font-size:12px;color:rgba(255,255,255,.5);line-height:1.6;">现场无记名投票，选出全场最 Chill 拖鞋，赢取整月酒水免单大奖。</div>
+    </div>
+  </div>
+
+  <!-- 亮点 3 -->
+  <div class="highlight-item" style="margin-bottom:0;">
+    <div class="highlight-emoji" style="background:rgba(123,47,255,.15);border:1px solid rgba(123,47,255,.25);">🎧</div>
+    <div>
+      <div style="font-size:14px;font-weight:800;color:#fff;margin-bottom:4px;">粤语金曲夜</div>
+      <div style="font-size:12px;color:rgba(255,255,255,.5);line-height:1.6;">DJ 轮播千禧年复古粤语 R&B 与 Cyberpunk 舞曲，整晚不停歇。</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     5. 往期高光照片墙
+     ============================================================ -->
+<div class="fu4" style="padding:0 16px 20px;">
+
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+    <span style="display:inline-block;width:3px;height:18px;background:#CCFF00;border-radius:2px;box-shadow:0 0 10px #CCFF00;flex-shrink:0;"></span>
+    <span style="font-size:16px;font-weight:800;">往期高光</span>
+    <span style="font-size:11px;color:rgba(255,255,255,.3);margin-left:auto;">上期回顾 →</span>
+  </div>
+
+  <div class="gallery-grid">
+    <!-- 大图占左列两行 -->
+    <img src="https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=400&q=80"
+      style="height:220px;grid-row:span 2;" />
+    <!-- 右列两张小图 -->
+    <img src="https://images.unsplash.com/photo-1566417713940-fe7c737a9ef2?w=400&q=80"
+      style="height:105px;" />
+    <img src="https://images.unsplash.com/photo-1551024709-8f23befc6f87?w=400&q=80"
+      style="height:105px;" />
+  </div>
+
+  <!-- 第二行 -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
+    <img src="https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&q=80"
+      style="width:100%;height:100px;object-fit:cover;border-radius:14px;display:block;" />
+    <img src="https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?w=400&q=80"
+      style="width:100%;height:100px;object-fit:cover;border-radius:14px;display:block;" />
+  </div>
+</div>
+
+<!-- 参与人数 -->
+<div class="fu5" style="padding:0 16px 20px;">
+  <div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;">
+    <div>
+      <div style="font-size:11px;color:rgba(255,255,255,.35);margin-bottom:6px;">已报名的酒搭子</div>
+      <div style="display:flex;align-items:center;">
+        <img src="https://i.pravatar.cc/32?img=2"  style="width:26px;height:26px;border-radius:50%;border:2px solid #03001B;margin-right:-8px;" />
+        <img src="https://i.pravatar.cc/32?img=6"  style="width:26px;height:26px;border-radius:50%;border:2px solid #03001B;margin-right:-8px;" />
+        <img src="https://i.pravatar.cc/32?img=10" style="width:26px;height:26px;border-radius:50%;border:2px solid #03001B;margin-right:-8px;" />
+        <img src="https://i.pravatar.cc/32?img=14" style="width:26px;height:26px;border-radius:50%;border:2px solid #03001B;" />
+        <span style="font-size:13px;font-weight:700;color:#fff;margin-left:14px;">88 人</span>
+      </div>
+    </div>
+    <div style="text-align:right;">
+      <div style="font-size:11px;color:rgba(255,255,255,.35);margin-bottom:4px;">剩余名额</div>
+      <div style="font-size:22px;font-weight:900;color:#FF5C00;text-shadow:0 0 12px rgba(255,92,0,.6);">12 席</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     6. 底部固定购票栏
+     ============================================================ -->
+</div><!-- /#scroll-content -->
+
+<!-- 安全提示 -->
+<div style="
+  padding:8px 16px 4px;
+  background:rgba(3,0,27,0.95);
+  backdrop-filter:blur(20px);
+  display:flex;align-items:flex-start;gap:6px;
+">
+  <span style="font-size:13px;flex-shrink:0;">⚠️</span>
+  <span style="font-size:10px;color:rgba(255,255,255,0.35);line-height:1.5;">
+    请理性饮酒，未成年人禁止参与含酒精活动。夜间出行注意安全，切勿酒后驾车。与陌生人社交请保持警惕，保护个人信息安全。
+  </span>
+</div>
+
+<div id="sticky-cta">
+  <!-- 价格 -->
+  <div style="flex-shrink:0;">
+    <div style="display:flex;align-items:baseline;gap:5px;">
+      <span style="font-size:30px;font-weight:900;color:#FF1493;line-height:1;text-shadow:0 0 16px rgba(255,20,147,.6);">¥39</span>
+    </div>
+    <div style="font-size:11px;color:rgba(255,255,255,.35);margin-top:2px;">含指定特调 1 杯</div>
+  </div>
+
+  <!-- 购票按钮 -->
+  <button class="buy-btn" onclick="buyTicket(this)">立即报名（剩12张）</button>
+</div>
+
+<script>
+// 倒计时
+(function() {
+  const target = new Date()
+  target.setDate(target.getDate() + 2)
+  target.setHours(20, 0, 0, 0)
+  function update() {
+    const diff = target - Date.now()
+    if (diff <= 0) return
+    const d = Math.floor(diff / 86400000)
+    const h = Math.floor((diff % 86400000) / 3600000)
+    const m = Math.floor((diff % 3600000) / 60000)
+    const s = Math.floor((diff % 60000) / 1000)
+    document.getElementById('cd-d').textContent = String(d).padStart(2,'0')
+    document.getElementById('cd-h').textContent = String(h).padStart(2,'0')
+    document.getElementById('cd-m').textContent = String(m).padStart(2,'0')
+    document.getElementById('cd-s').textContent = String(s).padStart(2,'0')
+  }
+  update()
+  setInterval(update, 1000)
+})()
+
+// 进度条动画
+window.addEventListener('DOMContentLoaded', () => {
+  setTimeout(() => {
+    document.getElementById('progress-fill').style.width = '88%'
+  }, 400)
+})
+
+// 购票
+function buyTicket(btn) {
+  btn.textContent = '✓ 报名成功！等你来拖鞋 🩴'
+  btn.style.background = 'rgba(204,255,0,.25)'
+  btn.style.color = '#CCFF00'
+  btn.style.boxShadow = '0 0 30px rgba(204,255,0,.5)'
+  btn.style.pointerEvents = 'none'
+}
+</script>
+</body>
+</html>

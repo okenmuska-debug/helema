@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>喝了吗 · 活动详情</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    ::-webkit-scrollbar { display: none; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      height: 100%;
+    }
+
+    body {
+      background: linear-gradient(180deg, #03001B 27%, #030066 100%);
+      color: #fff;
+      font-family: "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+      max-width: 430px;
+      margin: 0 auto;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 内容区可滚动 */
+    #scroll-content {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+    }
+    #scroll-content::-webkit-scrollbar { display: none; }
+
+    .glass {
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 16px;
+    }
+
+    /* 头图 */
+    #hero {
+      position: relative;
+      height: 42vh;
+      min-height: 260px;
+      overflow: hidden;
+    }
+    #hero-img {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      display: block;
+      filter: brightness(0.75);
+    }
+    /* 底部渐变遮罩 */
+    #hero::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 60%;
+      background: linear-gradient(to bottom, transparent, #03001B);
+      pointer-events: none;
+    }
+    /* 顶部悬浮按钮 */
+    .hero-btn {
+      position: absolute;
+      top: 52px;
+      width: 38px; height: 38px;
+      border-radius: 50%;
+      background: rgba(0,0,0,0.45);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.15);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      z-index: 10;
+      font-size: 18px;
+      color: #fff;
+    }
+
+    /* 标签 */
+    .acid-tag {
+      display: inline-block;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    /* 信息行 */
+    .info-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .info-icon {
+      width: 32px; height: 32px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    /* 亮点列表 */
+    .highlight-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 12px;
+      margin-bottom: 8px;
+    }
+
+    /* 照片墙 */
+    .photo-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .photo-grid img {
+      width: 100%; border-radius: 12px;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* 底部购票栏 */
+    #sticky-cta {
+      flex-shrink: 0;
+      width: 100%;
+      padding: 14px 20px 28px;
+      background: rgba(3,0,27,0.88);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border-top: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      z-index: 100;
+    }
+
+    .buy-btn {
+      flex: 1;
+      height: 50px;
+      background: #CCFF00;
+      border: none;
+      border-radius: 14px;
+      font-size: 16px;
+      font-weight: 900;
+      color: #0a0a0a;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(204,255,0,0.45), 0 4px 16px rgba(0,0,0,0.3);
+      transition: transform .15s, box-shadow .15s;
+      position: relative;
+      overflow: hidden;
+    }
+    .buy-btn:active { transform: scale(0.97); }
+    .buy-btn::before {
+      content: '';
+      position: absolute;
+      top: 0; left: -60%;
+      width: 40%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+      animation: shimmer 2.5s ease-in-out infinite;
+    }
+    @keyframes shimmer { 0%{left:-60%} 100%{left:160%} }
+
+    /* 入场动画 */
+    @keyframes fadeUp {
+      from { opacity:0; transform:translateY(16px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+    .fu  { animation: fadeUp .4s ease both; }
+    .fu2 { animation: fadeUp .4s .08s ease both; }
+    .fu3 { animation: fadeUp .4s .16s ease both; }
+    .fu4 { animation: fadeUp .4s .24s ease both; }
+    .fu5 { animation: fadeUp .4s .32s ease both; }
+
+    /* 倒计时数字 */
+    .countdown-box {
+      background: rgba(204,255,0,0.1);
+      border: 1px solid rgba(204,255,0,0.3);
+      border-radius: 8px;
+      padding: 4px 10px;
+      text-align: center;
+    }
+  </style>
+  <script src="https://mcp.figma.com/mcp/html-to-design/capture.js" async></script>
+  <script>
+    window.addEventListener('load', () => {
+      document.documentElement.style.height = 'auto';
+      document.body.style.height = 'auto';
+      document.body.style.minHeight = document.body.scrollHeight + 'px';
+    });
+  </script>
+</head>
+<body>
+<div id="scroll-content">
+
+<!-- ============================================================
+     1. 顶部沉浸式头图
+     ============================================================ -->
+<div id="hero">
+  <img id="hero-img"
+    src="https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=800&q=85"
+    alt="活动海报"
+  />
+
+  <!-- 返回按钮 -->
+  <button class="hero-btn" style="left:16px;" onclick="history.back()">←</button>
+
+  <!-- 分享按钮 -->
+  <button class="hero-btn" style="right:16px;" onclick="shareEvent()">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+      <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
+      <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+    </svg>
+  </button>
+
+  <!-- 头图内叠加标题（沉浸感） -->
+  <div style="position:absolute;bottom:20px;left:16px;right:16px;z-index:5;">
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">
+      <span style="background:#FFD600;color:#0a0a0a;font-size:10px;font-weight:800;border-radius:4px;padding:2px 8px;letter-spacing:1px;">LIVE EVENT</span>
+      <span style="background:rgba(204,255,0,0.15);border:1px solid rgba(204,255,0,0.4);color:#CCFF00;font-size:10px;font-weight:700;border-radius:4px;padding:2px 8px;">还剩 3 天</span>
+    </div>
+    <h1 style="font-size:28px;font-weight:900;letter-spacing:-1px;color:#fff;line-height:1.1;text-shadow:0 2px 16px rgba(0,0,0,0.6);">酒精疗养院</h1>
+    <p style="font-size:13px;color:rgba(255,255,255,0.65);margin-top:4px;">深夜电音派对</p>
+  </div>
+</div>
+
+<!-- ============================================================
+     2. 核心信息区
+     ============================================================ -->
+<div class="fu" style="padding:16px 16px 0;">
+
+  <!-- 标签行 -->
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
+    <span class="acid-tag" style="background:rgba(204,255,0,0.12);border:1px solid rgba(204,255,0,0.3);color:#CCFF00;">#微醺社交</span>
+    <span class="acid-tag" style="background:rgba(255,92,0,0.12);border:1px solid rgba(255,92,0,0.3);color:#FF5C00;">#无限畅饮</span>
+    <span class="acid-tag" style="background:rgba(123,47,255,0.12);border:1px solid rgba(123,47,255,0.3);color:#C084FC;">#深夜电音</span>
+    <span class="acid-tag" style="background:rgba(255,214,0,0.12);border:1px solid rgba(255,214,0,0.3);color:#FFD600;">#酒搭子</span>
+  </div>
+
+  <!-- 倒计时 -->
+  <div style="
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    background:rgba(204,255,0,0.06);border:1px solid rgba(204,255,0,0.15);
+    border-radius:12px;padding:12px;margin-bottom:14px;
+  ">
+    <span style="font-size:12px;color:rgba(255,255,255,0.4);letter-spacing:1px;">距开场</span>
+    <div class="countdown-box"><span style="font-size:20px;font-weight:900;color:#CCFF00;" id="cd-d">03</span><div style="font-size:9px;color:rgba(255,255,255,0.3);">天</div></div>
+    <span style="font-size:18px;color:rgba(204,255,0,0.4);font-weight:900;">:</span>
+    <div class="countdown-box"><span style="font-size:20px;font-weight:900;color:#CCFF00;" id="cd-h">14</span><div style="font-size:9px;color:rgba(255,255,255,0.3);">时</div></div>
+    <span style="font-size:18px;color:rgba(204,255,0,0.4);font-weight:900;">:</span>
+    <div class="countdown-box"><span style="font-size:20px;font-weight:900;color:#CCFF00;" id="cd-m">22</span><div style="font-size:9px;color:rgba(255,255,255,0.3);">分</div></div>
+    <span style="font-size:18px;color:rgba(204,255,0,0.4);font-weight:900;">:</span>
+    <div class="countdown-box"><span style="font-size:20px;font-weight:900;color:#CCFF00;" id="cd-s">08</span><div style="font-size:9px;color:rgba(255,255,255,0.3);">秒</div></div>
+  </div>
+
+  <!-- 时间行 -->
+  <div class="info-row">
+    <div class="info-icon" style="background:rgba(255,214,0,0.12);border:1px solid rgba(255,214,0,0.2);">📅</div>
+    <div style="flex:1;">
+      <div style="font-size:14px;font-weight:700;color:#fff;">本周五 22:00 — 次日 03:00</div>
+      <div style="font-size:11px;color:rgba(255,255,255,0.4);margin-top:2px;">2026年3月27日 · 周五</div>
+    </div>
+  </div>
+
+  <!-- 地点行 -->
+  <div class="info-row" style="border-bottom:none;">
+    <div class="info-icon" style="background:rgba(204,255,0,0.12);border:1px solid rgba(204,255,0,0.2);">📍</div>
+    <div style="flex:1;">
+      <div style="font-size:14px;font-weight:700;color:#fff;">深圳市南山区 ludan Club</div>
+      <div style="font-size:11px;color:rgba(255,255,255,0.4);margin-top:2px;">深圳大学粤海小区附近</div>
+    </div>
+    <button style="
+      background:rgba(204,255,0,0.12);border:1px solid rgba(204,255,0,0.3);
+      border-radius:8px;padding:6px 12px;
+      font-size:12px;font-weight:700;color:#CCFF00;
+      cursor:pointer;flex-shrink:0;
+    ">导航 →</button>
+  </div>
+</div>
+
+<!-- ============================================================
+     3. 主理人区块
+     ============================================================ -->
+<div class="fu2" style="padding:16px;">
+  <div class="glass" style="padding:14px;display:flex;align-items:center;gap:12px;">
+    <!-- 头像 -->
+    <div style="position:relative;flex-shrink:0;">
+      <img src="https://i.pravatar.cc/80?img=60"
+        style="width:52px;height:52px;border-radius:14px;object-fit:cover;display:block;border:2px solid rgba(255,214,0,0.4);"
+      />
+      <!-- 在线状态 -->
+      <div style="position:absolute;bottom:2px;right:2px;width:10px;height:10px;border-radius:50%;background:#00FF88;border:2px solid #0a0030;"></div>
+    </div>
+    <!-- 信息 -->
+    <div style="flex:1;min-width:0;">
+      <div style="font-size:15px;font-weight:800;color:#fff;margin-bottom:4px;">DJ 小张</div>
+      <div style="display:flex;align-items:center;gap:5px;">
+        <span style="
+          background:linear-gradient(90deg,#FFD600,#FF5C00);
+          border-radius:999px;padding:2px 8px;
+          font-size:10px;font-weight:800;color:#111;
+        ">🏅 金牌主理人</span>
+        <span style="font-size:11px;color:rgba(255,255,255,0.35);">已举办 28 场</span>
+      </div>
+    </div>
+    <!-- 关注按钮 -->
+    <button style="
+      background:rgba(255,255,255,0.07);
+      border:1px solid rgba(255,255,255,0.15);
+      border-radius:999px;padding:6px 16px;
+      font-size:12px;font-weight:700;color:rgba(255,255,255,0.7);
+      cursor:pointer;flex-shrink:0;
+    ">+ 关注</button>
+  </div>
+</div>
+
+<!-- ============================================================
+     4. 活动亮点 + 照片墙
+     ============================================================ -->
+<div class="fu3" style="padding:0 16px 16px;">
+
+  <!-- 小标题 -->
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+    <span style="display:inline-block;width:3px;height:16px;background:#CCFF00;border-radius:2px;box-shadow:0 0 8px #CCFF00;"></span>
+    <span style="font-size:15px;font-weight:800;">活动亮点</span>
+  </div>
+
+  <!-- 亮点列表 -->
+  <div class="highlight-item">
+    <div style="width:40px;height:40px;border-radius:12px;background:rgba(123,47,255,0.2);border:1px solid rgba(123,47,255,0.3);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">🎵</div>
+    <div>
+      <div style="font-size:14px;font-weight:700;color:#fff;">顶尖 DJ 驻场</div>
+      <div style="font-size:12px;color:rgba(255,255,255,0.45);margin-top:2px;">3位知名DJ轮番上阵，电音不停歇</div>
+    </div>
+  </div>
+
+  <div class="highlight-item">
+    <div style="width:40px;height:40px;border-radius:12px;background:rgba(204,255,0,0.12);border:1px solid rgba(204,255,0,0.25);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">🍹</div>
+    <div>
+      <div style="font-size:14px;font-weight:700;color:#fff;">8款特调无限畅饮</div>
+      <div style="font-size:12px;color:rgba(255,255,255,0.45);margin-top:2px;">含AI专属配方特调，调酒师现场复刻</div>
+    </div>
+  </div>
+
+  <div class="highlight-item">
+    <div style="width:40px;height:40px;border-radius:12px;background:rgba(255,92,0,0.15);border:1px solid rgba(255,92,0,0.25);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">📸</div>
+    <div>
+      <div style="font-size:14px;font-weight:700;color:#fff;">赛博朋克打卡区</div>
+      <div style="font-size:12px;color:rgba(255,255,255,0.45);margin-top:2px;">霓虹灯装置 + 专业摄影师驻场拍摄</div>
+    </div>
+  </div>
+
+  <div class="highlight-item" style="margin-bottom:0;">
+    <div style="width:40px;height:40px;border-radius:12px;background:rgba(0,255,178,0.1);border:1px solid rgba(0,255,178,0.2);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">👥</div>
+    <div>
+      <div style="font-size:14px;font-weight:700;color:#fff;">酒搭子速配局</div>
+      <div style="font-size:12px;color:rgba(255,255,255,0.45);margin-top:2px;">现场扫码匹配同频酒友，拒绝独饮</div>
+    </div>
+  </div>
+</div>
+
+<!-- 往期照片墙 -->
+<div class="fu4" style="padding:0 16px 20px;">
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+    <span style="display:inline-block;width:3px;height:16px;background:#FF5C00;border-radius:2px;box-shadow:0 0 8px #FF5C00;"></span>
+    <span style="font-size:15px;font-weight:800;">往期精彩</span>
+    <span style="font-size:11px;color:rgba(255,255,255,0.3);margin-left:auto;">Vol.3 回顾</span>
+  </div>
+
+  <div class="photo-grid">
+    <img src="https://images.unsplash.com/photo-1566417713940-fe7c737a9ef2?w=400&q=80" style="height:130px;" />
+    <img src="https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&q=80" style="height:130px;" />
+    <img src="https://images.unsplash.com/photo-1551024709-8f23befc6f87?w=400&q=80" style="height:100px;" />
+    <img src="https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?w=400&q=80" style="height:100px;" />
+  </div>
+</div>
+
+<!-- 参与人数 -->
+<div class="fu5" style="padding:0 16px 20px;">
+  <div style="
+    background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);
+    border-radius:14px;padding:14px 16px;
+    display:flex;align-items:center;justify-content:space-between;
+  ">
+    <div>
+      <div style="font-size:12px;color:rgba(255,255,255,0.35);margin-bottom:4px;">已报名</div>
+      <div style="display:flex;align-items:center;gap:-6px;">
+        <img src="https://i.pravatar.cc/32?img=1" style="width:26px;height:26px;border-radius:50%;border:2px solid #03001B;margin-right:-8px;" />
+        <img src="https://i.pravatar.cc/32?img=5" style="width:26px;height:26px;border-radius:50%;border:2px solid #03001B;margin-right:-8px;" />
+        <img src="https://i.pravatar.cc/32?img=9" style="width:26px;height:26px;border-radius:50%;border:2px solid #03001B;margin-right:-8px;" />
+        <img src="https://i.pravatar.cc/32?img=13" style="width:26px;height:26px;border-radius:50%;border:2px solid #03001B;" />
+        <span style="font-size:13px;font-weight:700;color:#fff;margin-left:14px;">1,234 人</span>
+      </div>
+    </div>
+    <div style="text-align:right;">
+      <div style="font-size:12px;color:rgba(255,255,255,0.35);margin-bottom:4px;">剩余名额</div>
+      <div style="font-size:20px;font-weight:900;color:#FF5C00;text-shadow:0 0 10px rgba(255,92,0,0.5);">66 席</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     5. 底部固定购票栏
+     ============================================================ -->
+</div><!-- /#scroll-content -->
+
+<!-- 安全提示 -->
+<div style="
+  padding:8px 16px 4px;
+  background:rgba(3,0,27,0.95);
+  backdrop-filter:blur(20px);
+  display:flex;align-items:flex-start;gap:6px;
+">
+  <span style="font-size:13px;flex-shrink:0;">⚠️</span>
+  <span style="font-size:10px;color:rgba(255,255,255,0.35);line-height:1.5;">
+    请理性饮酒，未成年人禁止参与含酒精活动。夜间出行注意安全，切勿酒后驾车。与陌生人社交请保持警惕，保护个人信息安全。
+  </span>
+</div>
+
+<div id="sticky-cta">
+  <!-- 价格 -->
+  <div>
+    <div style="display:flex;align-items:baseline;gap:6px;">
+      <span style="font-size:28px;font-weight:900;color:#fff;line-height:1;">¥88</span>
+      <span style="font-size:12px;color:rgba(255,255,255,0.3);text-decoration:line-through;">¥128</span>
+    </div>
+    <div style="font-size:11px;color:rgba(255,255,255,0.35);margin-top:2px;">早鸟价 · 含8款特调</div>
+  </div>
+
+  <!-- 购票按钮 -->
+  <button class="buy-btn" onclick="buyTicket()">立即报名</button>
+</div>
+
+<script>
+// 倒计时
+(function() {
+  const target = new Date()
+  target.setDate(target.getDate() + 3)
+  target.setHours(22, 0, 0, 0)
+
+  function update() {
+    const diff = target - Date.now()
+    if (diff <= 0) return
+    const d = Math.floor(diff / 86400000)
+    const h = Math.floor((diff % 86400000) / 3600000)
+    const m = Math.floor((diff % 3600000) / 60000)
+    const s = Math.floor((diff % 60000) / 1000)
+    document.getElementById('cd-d').textContent = String(d).padStart(2,'0')
+    document.getElementById('cd-h').textContent = String(h).padStart(2,'0')
+    document.getElementById('cd-m').textContent = String(m).padStart(2,'0')
+    document.getElementById('cd-s').textContent = String(s).padStart(2,'0')
+  }
+  update()
+  setInterval(update, 1000)
+})()
+
+function buyTicket() {
+  const btn = document.querySelector('.buy-btn')
+  btn.textContent = '✓ 报名成功！'
+  btn.style.background = 'rgba(204,255,0,0.3)'
+  btn.style.color = '#CCFF00'
+  btn.style.boxShadow = '0 0 30px rgba(204,255,0,0.6)'
+  btn.style.pointerEvents = 'none'
+}
+
+function shareEvent() {
+  alert('分享功能开发中 🥂')
+}
+</script>
+</body>
+</html>

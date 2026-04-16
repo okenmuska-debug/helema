@@ -1,0 +1,2083 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>喝了吗 · 情绪调酒师</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    ::-webkit-scrollbar { display: none; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+    }
+    html {
+      background: linear-gradient(180deg, #03001B 27%, #030066 100%);
+      background-attachment: fixed;
+    }
+    body {
+      background: transparent;
+      min-height: 100%;
+      color: #fff;
+      font-family: "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+      max-width: 430px;
+      margin: 0 auto;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    /* 中间内容区撑满剩余空间 */
+    #main-scroll {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      scrollbar-width: none;
+      padding-bottom: 120px; /* 给底部输入栏留空间 */
+    }
+    #main-scroll::-webkit-scrollbar { display: none; }
+
+    /* ── 毛玻璃 ── */
+    .glass {
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 16px;
+    }
+
+    /* ── AI 气泡 ── */
+    .bubble-ai {
+      background: linear-gradient(135deg, #1a0050 0%, #0d0040 60%, #001a4d 100%);
+      border: 1px solid rgba(204,255,0,0.2);
+      border-radius: 4px 18px 18px 18px;
+      padding: 12px 14px;
+      max-width: 78%;
+      position: relative;
+    }
+    .bubble-ai::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: linear-gradient(135deg, rgba(204,255,0,0.06), transparent 60%);
+      pointer-events: none;
+    }
+
+    /* ── 用户气泡 ── */
+    .bubble-user {
+      background: linear-gradient(135deg, #CCFF00, #88cc00);
+      border-radius: 18px 4px 18px 18px;
+      padding: 10px 14px;
+      max-width: 72%;
+    }
+
+    /* ── 情绪标签 ── */
+    .mood-tag {
+      border-radius: 14px;
+      padding: 10px 14px;
+      cursor: pointer;
+      transition: transform .15s, box-shadow .15s;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.12);
+      user-select: none;
+    }
+    .mood-tag::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: rgba(255,255,255,0.08);
+      opacity: 0;
+      transition: opacity .15s;
+      border-radius: inherit;
+    }
+    .mood-tag:hover::after { opacity: 1; }
+    .mood-tag:active {
+      transform: scale(0.93);
+      box-shadow: 0 0 20px rgba(204,255,0,0.4) !important;
+    }
+    .mood-tag.selected {
+      border-color: #CCFF00;
+      box-shadow: 0 0 16px rgba(204,255,0,0.35), inset 0 0 12px rgba(204,255,0,0.08);
+    }
+
+    /* ── 玻璃杯容器 ── */
+    .shaker-wrap {
+      position: relative;
+      width: 120px;
+      height: 180px;
+      margin: 0 auto;
+    }
+
+    /* 杯身（上宽下窄的 highball 玻璃杯轮廓） */
+    .shaker-body {
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 72px;
+      height: 140px;
+      /* 玻璃质感：半透明 + 折射高光 */
+      background: linear-gradient(110deg,
+        rgba(255,255,255,0.18) 0%,
+        rgba(255,255,255,0.06) 30%,
+        rgba(120,200,255,0.08) 55%,
+        rgba(255,255,255,0.12) 80%,
+        rgba(255,255,255,0.04) 100%);
+      border: 1.5px solid rgba(255,255,255,0.22);
+      border-top: 2px solid rgba(255,255,255,0.35);
+      /* 上宽下窄：用 clip-path 做梯形 */
+      clip-path: polygon(6% 0%, 94% 0%, 100% 100%, 0% 100%);
+      border-radius: 0 0 10px 10px;
+      box-shadow:
+        inset -10px 0 20px rgba(255,255,255,0.06),
+        inset 6px 0 12px rgba(255,255,255,0.1),
+        inset 0 -6px 16px rgba(0,0,0,0.25),
+        0 0 30px rgba(204,255,0,0.12),
+        0 8px 40px rgba(0,0,0,0.5);
+      overflow: hidden;
+    }
+    /* 左侧高光竖条（玻璃折射感） */
+    .shaker-body::before {
+      content: '';
+      position: absolute;
+      top: 6px;
+      left: 10px;
+      width: 5px;
+      height: 75%;
+      background: linear-gradient(180deg,
+        rgba(255,255,255,0.55) 0%,
+        rgba(255,255,255,0.1) 60%,
+        transparent 100%);
+      border-radius: 3px;
+    }
+    /* 右侧细高光 */
+    .shaker-body::after {
+      content: '';
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 2px;
+      height: 50%;
+      background: linear-gradient(180deg,
+        rgba(255,255,255,0.3) 0%,
+        transparent 100%);
+      border-radius: 2px;
+    }
+
+    /* 杯口边缘（厚实的玻璃杯沿） */
+    .shaker-cap {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 76px;
+      height: 10px;
+      background: linear-gradient(180deg,
+        rgba(255,255,255,0.5) 0%,
+        rgba(255,255,255,0.15) 100%);
+      border-radius: 4px 4px 0 0;
+      box-shadow:
+        0 -2px 6px rgba(255,255,255,0.15),
+        0 2px 4px rgba(0,0,0,0.2);
+      z-index: 2;
+    }
+
+    /* 杯底（厚底玻璃） */
+    .shaker-tip {
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 72px;
+      height: 12px;
+      background: linear-gradient(180deg,
+        rgba(255,255,255,0.08) 0%,
+        rgba(255,255,255,0.25) 50%,
+        rgba(255,255,255,0.1) 100%);
+      border-radius: 0 0 10px 10px;
+      box-shadow:
+        inset 0 2px 6px rgba(255,255,255,0.2),
+        0 4px 12px rgba(0,0,0,0.4);
+      z-index: 2;
+    }
+
+    /* 液体层 */
+    .shaker-liquid {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 68px;
+      border-radius: 0 0 8px 8px;
+      transition: height .6s cubic-bezier(.34,1.56,.64,1), background .4s;
+      overflow: hidden;
+      /* 液体也带玻璃透光感 */
+      opacity: 0.82;
+    }
+
+    /* 液体层 */
+    .shaker-liquid {
+      position: absolute;
+      bottom: 4px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 64px;
+      border-radius: 0 0 14px 14px;
+      transition: height .6s cubic-bezier(.34,1.56,.64,1), background .4s;
+      overflow: hidden;
+    }
+    /* 液体波浪 */
+    .shaker-liquid::after {
+      content: '';
+      position: absolute;
+      top: -6px;
+      left: -20%;
+      width: 140%;
+      height: 12px;
+      background: rgba(255,255,255,0.2);
+      border-radius: 50%;
+      animation: wave 1.2s ease-in-out infinite alternate;
+    }
+    @keyframes wave {
+      from { transform: translateX(0); }
+      to   { transform: translateX(10px); }
+    }
+
+    /* 冰块 */
+    .ice-cube {
+      position: absolute;
+      background: rgba(200,240,255,0.72);
+      border-radius: 3px;
+      border: 1px solid rgba(255,255,255,0.55);
+      box-shadow: inset 2px 2px 4px rgba(255,255,255,0.45), 0 2px 6px rgba(0,0,0,0.3);
+    }
+    @keyframes ice-float {
+      from { margin-top: 0px; }
+      to   { margin-top: -3px; }
+    }
+
+    /* 气泡粒子 */
+    .bubble-particle {
+      position: absolute;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.5);
+      animation: bubble-rise 1.8s ease-in infinite;
+    }
+    @keyframes bubble-rise {
+      0%   { bottom: 8px; opacity: 0.8; transform: scale(1); }
+      100% { bottom: 90%; opacity: 0; transform: scale(0.3); }
+    }
+
+    /* 摇晃动画 */
+    @keyframes shake-hard {
+      0%   { transform: translateX(-50%) rotate(-6deg) translateY(-3px); }
+      25%  { transform: translateX(-50%) rotate(6deg)  translateY(3px); }
+      50%  { transform: translateX(-50%) rotate(-4deg) translateY(-5px); }
+      75%  { transform: translateX(-50%) rotate(4deg)  translateY(2px); }
+      100% { transform: translateX(-50%) rotate(-6deg) translateY(-3px); }
+    }
+    .shaking .shaker-body,
+    .shaking .shaker-cap,
+    .shaking .shaker-tip {
+      animation: shake-hard .18s ease-in-out infinite;
+    }
+
+    /* 加冰动画：从杯口上方落下到目标位置 */
+    @keyframes ice-drop {
+      0%   { top: var(--from); opacity: 0.9; transform: rotate(var(--rot)) scale(0.85); }
+      65%  { top: var(--land); transform: rotate(var(--rot)) scale(1.08); }
+      80%  { top: var(--land); transform: rotate(var(--rot)) scale(0.95); }
+      100% { top: var(--land); opacity: 1;   transform: rotate(var(--rot)) scale(1); }
+    }
+
+    /* 倒酒涟漪 */
+    @keyframes pour-ripple {
+      0%   { opacity: 0.6; transform: translateX(-50%) scaleX(1); }
+      100% { opacity: 0; transform: translateX(-50%) scaleX(1.6); }
+    }
+    .ice-dropping {
+      animation: ice-drop .4s ease-in forwards !important;
+    }
+
+    /* 操作按钮 */
+    .action-btn {
+      flex: 1;
+      height: 48px;
+      border-radius: 16px;
+      border: none;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: transform .15s, box-shadow .15s;
+      position: relative;
+      overflow: hidden;
+    }
+    .action-btn:active { transform: scale(0.94); }
+    .action-btn::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: rgba(255,255,255,0.1);
+      opacity: 0;
+      transition: opacity .15s;
+    }
+    .action-btn:hover::after { opacity: 1; }
+    .action-btn.done {
+      opacity: 0.75;
+      border-color: rgba(255,255,255,0.3) !important;
+    }
+
+    /* 结果卡片入场 */
+    @keyframes result-in {
+      from { opacity: 0; transform: scale(0.88) translateY(20px); }
+      to   { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .result-card {
+      animation: result-in .5s cubic-bezier(.34,1.56,.64,1) both;
+    }
+
+    /* 打字机光标 */
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+    .cursor { animation: blink 1s infinite; color: #CCFF00; }
+
+    /* 扫光效果 */
+    @keyframes shimmer {
+      from { transform: translateX(-100%); }
+      to   { transform: translateX(200%); }
+    }
+    .shimmer-btn::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0;
+      width: 40%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+      animation: shimmer 2.5s ease-in-out infinite;
+    }
+
+    /* 进度条 */
+    @keyframes progress {
+      from { width: 0%; }
+      to   { width: 100%; }
+    }
+
+    /* 粒子爆炸 */
+    @keyframes confetti {
+      0%   { transform: translate(0,0) rotate(0deg); opacity: 1; }
+      100% { transform: translate(var(--tx), var(--ty)) rotate(var(--rot)); opacity: 0; }
+    }
+    .confetti-piece {
+      position: absolute;
+      width: 6px; height: 6px;
+      border-radius: 1px;
+      animation: confetti .8s ease-out forwards;
+    }
+
+    /* 输入框 */
+    .chat-input {
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 999px;
+      color: #fff;
+      font-size: 14px;
+      outline: none;
+      padding: 0 16px;
+      height: 44px;
+      flex: 1;
+    }
+    .chat-input::placeholder { color: rgba(255,255,255,0.3); }
+    .chat-input:focus { border-color: rgba(204,255,0,0.4); }
+
+    /* 滚动聊天区 */
+    #chat-area {
+      scroll-behavior: smooth;
+    }
+
+    /* 思考中动画 */
+    @keyframes typing-bounce {
+      0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+      40% { transform: translateY(-6px); opacity: 1; }
+    }
+  </style>
+  <script src="https://mcp.figma.com/mcp/html-to-design/capture.js" async></script>
+  <script>
+    window.addEventListener('load', () => {
+      document.documentElement.style.height = 'auto';
+      document.body.style.height = 'auto';
+      document.body.style.minHeight = document.body.scrollHeight + 'px';
+    });
+  </script>
+</head>
+<body>
+
+<!-- ============================================================
+     顶部导航
+     ============================================================ -->
+<header style="
+  display:flex; align-items:center; justify-content:space-between;
+  padding: 52px 16px 16px;
+  position: sticky; top: 0; z-index: 50;
+  background: linear-gradient(180deg, rgba(3,0,27,0.95) 0%, transparent 100%);
+  backdrop-filter: blur(8px);
+">
+  <!-- 返回按钮 -->
+  <button onclick="window.parent.postMessage({action:'switchPage',index:0},'*')" style="
+    width:38px; height:38px; border-radius:50%;
+    background:rgba(255,255,255,0.08);
+    border:1px solid rgba(255,255,255,0.12);
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer; font-size:18px; color:#fff;
+  ">←</button>
+
+  <!-- 标题 -->
+  <div style="text-align:center;">
+    <div style="font-size:17px; font-weight:800; letter-spacing:2px;">情绪调酒师</div>
+    <div style="font-size:11px; color:rgba(255,255,255,0.45); margin-top:1px; letter-spacing:1px;">世界欠你的温柔，酒酒陪你慢慢捡</div>
+  </div>
+
+  <!-- 右侧 AI 状态 -->
+  <div style="
+    display:flex; align-items:center; gap:5px;
+    background:rgba(204,255,0,0.1);
+    border:1px solid rgba(204,255,0,0.3);
+    border-radius:999px; padding:5px 12px;
+  ">
+    <span style="width:7px;height:7px;border-radius:50%;background:#CCFF00;box-shadow:0 0 6px #CCFF00;display:block;"></span>
+    <span style="font-size:11px; font-weight:700; color:#CCFF00;">在线</span>
+  </div>
+</header>
+
+<div id="main-scroll">
+
+<!-- ============================================================
+     聊天对话区
+     ============================================================ -->
+<div id="chat-area" style="padding: 0 16px 16px; display:flex; flex-direction:column; gap:16px; min-height:200px;">
+
+  <!-- AI 第一条消息 -->
+  <div style="display:flex; align-items:flex-start; gap:10px;">
+    <!-- AI 头像 -->
+    <div style="position:relative; flex-shrink:0;">
+      <div style="
+        width:42px; height:42px; border-radius:50%;
+        background:radial-gradient(circle, rgba(255,214,0,0.25) 0%, transparent 70%);
+        display:flex; align-items:center; justify-content:center;
+        font-size:26px;
+        filter: drop-shadow(0 0 8px rgba(255,214,0,0.6));
+        border: 2px solid rgba(204,255,0,0.3);
+      ">🍻</div>
+      <span style="
+        position:absolute; bottom:0; right:0;
+        width:10px; height:10px; border-radius:50%;
+        background:#CCFF00; border:2px solid #03001B;
+        box-shadow:0 0 6px #CCFF00;
+      "></span>
+    </div>
+    <!-- 气泡 -->
+    <div>
+      <div style="font-size:11px; color:rgba(255,255,255,0.4); margin-bottom:5px; letter-spacing:1px;">酒酒 · AI调酒师</div>
+      <div class="bubble-ai">
+        <p style="font-size:14px; line-height:1.7; color:rgba(255,255,255,0.9); margin:0;" id="ai-text-1"></p>
+        <span class="cursor" id="cursor-1" style="font-size:14px;">|</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI 第二条消息（延迟出现） -->
+  <div id="ai-msg-2" style="display:none; flex-direction:row; align-items:flex-start; gap:10px; padding-left:52px;">
+    <div class="bubble-ai" style="max-width:85%;">
+      <p style="font-size:14px; line-height:1.7; color:rgba(255,255,255,0.9); margin:0;">
+        选一个最接近你现在感受的标签，或者直接告诉我 👇
+      </p>
+    </div>
+  </div>
+
+  <!-- 统一聊天流（用户消息 + AI 回复按时间顺序插入） -->
+  <div id="chat-flow"></div>
+
+</div>
+
+<!-- 调酒模拟器占位（mood-section 已移至底部输入栏） -->
+
+<!-- ============================================================
+     游戏化调酒模拟器（选完情绪后显示）
+     ============================================================ -->
+<div id="shaker-section" style="display:none; padding:0 16px 24px;">
+
+  <!-- 标题 -->
+  <div style="text-align:center; margin-bottom:20px;">
+    <div style="font-size:12px; color:rgba(255,255,255,0.35); letter-spacing:2px; margin-bottom:6px;">── 开始调制 ──</div>
+    <div style="font-size:16px; font-weight:800;" id="shaker-title">为你调制专属之酒</div>
+    <div style="font-size:12px; color:rgba(255,255,255,0.45);" id="shaker-subtitle">按顺序操作，解锁你的专属配方</div>
+  </div>
+
+  <!-- 游戏区域 + 结果卡片 共用容器（相对定位，切换显示） -->
+  <div id="game-container" style="position:relative; min-height:360px;">
+
+    <!-- ── 游戏区域 ── -->
+    <div id="game-area" style="transition: opacity .4s, transform .4s;">
+
+      <!-- 摇酒壶 3D 容器 -->
+      <div style="position:relative; height:220px; display:flex; align-items:center; justify-content:center; margin-bottom:24px;">
+        <div id="shaker-glow" style="
+          position:absolute; width:160px; height:160px; border-radius:50%;
+          background:radial-gradient(circle, rgba(204,255,0,0.1) 0%, transparent 70%);
+          filter:blur(20px); transition: background .5s;
+        "></div>
+        <div class="shaker-wrap" id="shaker-main">
+          <div class="shaker-cap"></div>
+          <div class="shaker-body" id="shaker-body">
+            <div class="shaker-liquid" id="shaker-liquid" style="height:0px; background:rgba(204,255,0,0.6);"></div>
+            <div id="ice-container" style="position:absolute;inset:0;overflow:hidden;"></div>
+            <div id="bubble-container"></div>
+          </div>
+          <div class="shaker-tip"></div>
+        </div>
+        <div id="confetti-container" style="position:absolute; inset:0; pointer-events:none; overflow:hidden; border-radius:50%;"></div>
+        <div style="position:absolute; bottom:0; left:0; right:0; display:flex; justify-content:center; gap:8px;">
+          <div class="step-dot" id="dot-1" style="width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,0.2);transition:all .3s;"></div>
+          <div class="step-dot" id="dot-2" style="width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,0.2);transition:all .3s;"></div>
+          <div class="step-dot" id="dot-3" style="width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,0.2);transition:all .3s;"></div>
+        </div>
+      </div>
+
+      <!-- 三个操作按钮 -->
+      <div style="display:flex; gap:10px; margin-bottom:12px;">
+        <button class="action-btn" id="btn-ice" onclick="addIce()" style="
+          background:linear-gradient(135deg,rgba(150,220,255,0.2),rgba(80,160,220,0.3));
+          border:1px solid rgba(150,220,255,0.4); color:#fff;">
+          <span style="font-size:20px;">🧊</span><span>加冰</span>
+        </button>
+        <button class="action-btn" id="btn-pour" onclick="pourSpirit()" style="
+          background:linear-gradient(135deg,rgba(255,180,0,0.2),rgba(200,80,0,0.3));
+          border:1px solid rgba(255,180,0,0.4); color:#fff;">
+          <span style="font-size:20px;">🥃</span><span>倒入基酒</span>
+        </button>
+        <button class="action-btn" id="btn-shake" onclick="shakeIt()" style="
+          background:linear-gradient(135deg,rgba(204,255,0,0.2),rgba(100,200,0,0.3));
+          border:1px solid rgba(204,255,0,0.4); color:#fff;">
+          <span style="font-size:20px;">🔀</span><span>疯狂摇晃</span>
+        </button>
+      </div>
+
+      <!-- 完成调配按钮 -->
+      <button id="btn-finish" onclick="finishBrew()" class="shimmer-btn" style="
+        width:100%; height:52px; border-radius:16px; border:none; cursor:pointer;
+        background: linear-gradient(135deg, #CCFF00, #88DD00);
+        color:#000; font-size:15px; font-weight:900; letter-spacing:2px;
+        box-shadow: 0 0 16px rgba(204,255,0,0.35), 0 4px 16px rgba(0,0,0,0.3);
+        transition: transform .15s; margin-bottom:16px;
+        display:flex; align-items:center; justify-content:center; gap:8px;
+        position:relative; overflow:hidden;
+      " onmousedown="this.style.transform='scale(0.97)'" onmouseup="this.style.transform='scale(1)'"
+         ontouchstart="this.style.transform='scale(0.97)'" ontouchend="this.style.transform='scale(1)'">
+        <span style="font-size:20px;">✨</span><span>完成调配</span>
+      </button>
+
+      <!-- 进度条 -->
+      <div style="height:3px; background:rgba(255,255,255,0.08); border-radius:2px; overflow:hidden;">
+        <div id="progress-bar" style="height:100%; width:0%; background:linear-gradient(90deg,#7B2FFF,#CCFF00); border-radius:2px; transition:width .5s ease;"></div>
+      </div>
+
+    </div><!-- /#game-area -->
+
+    <!-- ── 结果卡片（票根拟物风格） ── -->
+    <div id="result-card" style="display:none; opacity:0; transition: opacity .5s;">
+
+      <!-- 外层容器：半透明磨砂白边框 -->
+      <div style="
+        border-radius:24px;
+        background: rgba(255,255,255,0.08);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        padding: 6px;
+        border: 1.5px solid rgba(255,255,255,0.18);
+        box-shadow:
+          0 1px 0 rgba(255,255,255,0.12) inset,
+          0 -1px 0 rgba(255,255,255,0.04) inset,
+          0 24px 60px rgba(0,0,0,0.7),
+          0 4px 16px rgba(0,0,0,0.4);
+      ">
+
+        <!-- ── 层1：图片区（上层悬浮卡） ── -->
+        <div id="result-img-area" style="
+          border-radius:22px;
+          height: 200px;
+          position: relative;
+          overflow: hidden;
+          box-shadow:
+            0 8px 32px rgba(0,0,0,0.5),
+            0 1px 0 rgba(255,255,255,0.15) inset;
+        ">
+          <!-- 底色渐变 -->
+          <div id="result-bg" style="position:absolute;inset:0;"></div>
+          <!-- 磨砂遮罩 -->
+          <div style="
+            position:absolute;inset:0;
+            background: linear-gradient(160deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.03) 50%, rgba(0,0,0,0.2) 100%);
+          "></div>
+          <!-- 高光边缘 -->
+          <div style="
+            position:absolute;inset:0;border-radius:22px;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), inset 0 -1px 0 rgba(0,0,0,0.3);
+            pointer-events:none;
+          "></div>
+          <!-- 大 emoji -->
+          <div id="result-big-emoji" style="
+            position:absolute; inset:0;
+            display:flex; align-items:center; justify-content:center;
+            font-size:88px;
+            filter: drop-shadow(0 6px 20px rgba(0,0,0,0.5));
+          ">🍸</div>
+          <!-- 右上光晕 -->
+          <div id="result-glow" style="
+            position:absolute; top:-40px; right:-40px;
+            width:160px; height:160px; border-radius:50%;
+            filter:blur(50px); opacity:0.45;
+          "></div>
+        </div>
+
+        <!-- ── 层2：信息区（中层，票根主体） ── -->
+        <div id="result-info-area" style="
+          border-radius:18px;
+          margin-top: 6px;
+          padding: 18px 18px 14px;
+          position: relative;
+          box-shadow:
+            0 1px 0 rgba(255,255,255,0.08) inset,
+            0 4px 20px rgba(0,0,0,0.3);
+        ">
+          <!-- 酒名 -->
+          <div style="margin-bottom:14px;">
+            <div style="font-size:21px;font-weight:900;color:#fff;letter-spacing:0.5px;line-height:1.2;" id="result-name">特调鸡尾酒</div>
+            <div style="font-size:11px;color:rgba(255,255,255,0.35);margin-top:3px;letter-spacing:1px;" id="result-subtitle">酒酒专属调制</div>
+          </div>
+
+          <!-- 配方色条 -->
+          <div style="margin-bottom:12px;">
+            <div style="font-size:10px;color:rgba(255,255,255,0.35);letter-spacing:1.5px;margin-bottom:7px;text-transform:uppercase;">Recipe</div>
+            <div style="display:flex;height:5px;border-radius:3px;overflow:hidden;margin-bottom:10px;box-shadow:0 2px 6px rgba(0,0,0,0.3);" id="recipe-bar"></div>
+            <div style="display:flex;flex-wrap:wrap;gap:5px;" id="recipe-legend"></div>
+          </div>
+
+          <!-- 票根锯齿分割线 -->
+          <div style="
+            display:flex;align-items:center;
+            margin: 14px -18px;
+            position:relative;
+          ">
+            <div id="result-dot-l" style="width:16px;height:16px;border-radius:50%;flex-shrink:0;margin-left:-8px;box-shadow:inset 0 1px 3px rgba(0,0,0,0.5);"></div>
+            <div style="flex:1;border-top:1.5px dashed rgba(255,255,255,0.1);"></div>
+            <div id="result-dot-r" style="width:16px;height:16px;border-radius:50%;flex-shrink:0;margin-right:-8px;box-shadow:inset 0 1px 3px rgba(0,0,0,0.5);"></div>
+          </div>
+
+          <!-- 调酒师寄语 -->
+          <div style="margin-bottom:4px;">
+            <div style="font-size:10px;color:rgba(255,255,255,0.35);letter-spacing:1.5px;margin-bottom:7px;text-transform:uppercase;">Bartender's Note</div>
+            <p style="font-size:13px;color:rgba(255,255,255,0.7);line-height:1.85;margin:0;font-weight:300;" id="result-message"></p>
+          </div>
+        </div>
+
+        <!-- ── 层3：底部票根（最下层，微微露出） ── -->
+        <div id="result-btn-area" style="
+          border-radius:0 0 22px 22px;
+          margin-top: 4px;
+          display:flex;
+          overflow:hidden;
+          box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+        ">
+          <button onclick="saveCard()" id="btn-save" style="
+            flex:1; height:52px; border:none; cursor:pointer;
+            font-size:13px; font-weight:800; color:#000; letter-spacing:0.5px;
+            display:flex; align-items:center; justify-content:center; gap:6px;
+            transition: filter .15s;
+          " onmousedown="this.style.filter='brightness(0.85)'" onmouseup="this.style.filter=''">
+            <span style="font-size:16px;">📸</span> 保存海报
+          </button>
+          <div style="width:1px;background:rgba(0,0,0,0.25);"></div>
+          <button onclick="shareSocial()" style="
+            flex:1; height:52px; border:none; cursor:pointer;
+            font-size:13px; font-weight:700; color:rgba(255,255,255,0.9); letter-spacing:0.5px;
+            display:flex; align-items:center; justify-content:center; gap:6px;
+            background: rgba(255,255,255,0.1);
+            transition: filter .15s;
+          " onmousedown="this.style.filter='brightness(0.85)'" onmouseup="this.style.filter=''">
+            <span style="font-size:16px;">🌐</span> 分享到朋友圈
+          </button>
+        </div>
+
+      </div><!-- /外层容器 -->
+
+      <!-- 重新调制 -->
+      <div style="text-align:center; margin-top:16px; padding-bottom:8px;">
+        <div style="
+          display:flex;align-items:center;justify-content:center;gap:5px;
+          margin-bottom:10px;padding:6px 12px;
+          background:rgba(255,255,255,0.04);border-radius:8px;
+          font-size:10px;color:rgba(255,255,255,0.3);line-height:1.5;
+        ">
+          <span>🍺</span>
+          <span>适量饮酒，理性微醺。未成年人请勿饮酒。</span>
+        </div>
+        <button onclick="resetGame()" style="
+          background:transparent; border:none; cursor:pointer;
+          color:rgba(255,255,255,0.25); font-size:12px; letter-spacing:1px;">
+          ↩ 重新调制
+        </button>
+      </div>
+    </div><!-- /#result-card -->
+
+  </div><!-- /#game-container -->
+
+</div>
+
+</div><!-- /#main-scroll -->
+
+<!-- ============================================================
+     底部输入栏
+     ============================================================ -->
+<div id="input-bar" style="
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 430px;
+  z-index: 100;
+  padding: 8px 0 16px;
+  background: rgba(3, 0, 40, 0.95);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border-top: 1px solid rgba(255,255,255,0.08);
+">
+  <!-- 情绪快捷标签横向滚动 -->
+  <div id="mood-section" style="
+    display: flex; gap: 8px;
+    overflow-x: auto; overflow-y: hidden;
+    scrollbar-width: none;
+    padding: 0 16px 10px;
+    -webkit-overflow-scrolling: touch;
+  ">
+    <button id="tag-emo" onclick="selectMood(this,'emo','有点Emo 😔')" style="
+      flex-shrink:0; display:flex; align-items:center; gap:6px;
+      padding: 7px 14px; border-radius: 999px; cursor: pointer;
+      background: rgba(123,47,255,0.15);
+      border: 1px solid rgba(123,47,255,0.4);
+      color: #fff; font-size: 13px; font-weight: 400;
+      white-space: nowrap; transition: all .15s;
+    ">😔 有点Emo</button>
+
+    <button id="tag-drunk" onclick="selectMood(this,'drunk','想大醉一场 🔥')" style="
+      flex-shrink:0; display:flex; align-items:center; gap:6px;
+      padding: 7px 14px; border-radius: 999px; cursor: pointer;
+      background: rgba(255,92,0,0.12);
+      border: 1px solid rgba(255,92,0,0.4);
+      color: #fff; font-size: 13px; font-weight: 400;
+      white-space: nowrap; transition: all .15s;
+    ">🔥 想大醉一场</button>
+
+    <button id="tag-romantic" onclick="selectMood(this,'romantic','浪漫微醺 🌸')" style="
+      flex-shrink:0; display:flex; align-items:center; gap:6px;
+      padding: 7px 14px; border-radius: 999px; cursor: pointer;
+      background: rgba(255,100,150,0.12);
+      border: 1px solid rgba(255,100,150,0.4);
+      color: #fff; font-size: 13px; font-weight: 400;
+      white-space: nowrap; transition: all .15s;
+    ">🌸 浪漫微醺</button>
+
+    <button id="tag-inspire" onclick="selectMood(this,'inspire','需要灵感 ⚡')" style="
+      flex-shrink:0; display:flex; align-items:center; gap:6px;
+      padding: 7px 14px; border-radius: 999px; cursor: pointer;
+      background: rgba(204,255,0,0.08);
+      border: 1px solid rgba(204,255,0,0.35);
+      color: #fff; font-size: 13px; font-weight: 400;
+      white-space: nowrap; transition: all .15s;
+    ">⚡ 需要灵感</button>
+  </div>
+
+  <!-- 输入框行 -->
+  <div style="display:flex; gap:10px; align-items:center; padding: 0 16px;">
+    <input
+      id="user-input"
+      placeholder="或者直接告诉我你的心情..."
+      onkeydown="if(event.key==='Enter')sendMessage()"
+      style="
+        flex: 1; min-width: 0; height: 44px;
+        padding: 0 16px;
+        background: rgba(255,255,255,0.08);
+        border: 1px solid rgba(255,255,255,0.15);
+        border-radius: 999px;
+        color: #fff; font-size: 14px; outline: none;
+        box-sizing: border-box;
+        transition: border-color .2s;
+      "
+      onfocus="this.style.borderColor='rgba(204,255,0,0.5)'"
+      onblur="this.style.borderColor='rgba(255,255,255,0.15)'"
+    />
+    <button onclick="sendMessage()" style="
+      width: 44px; height: 44px; border-radius: 50%;
+      background: #CCFF00; border: none; cursor: pointer;
+      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 16px rgba(204,255,0,0.45);
+      transition: transform .15s;
+    " onmousedown="this.style.transform='scale(0.9)'" onmouseup="this.style.transform='scale(1)'">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+    </button>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// 数据配置
+// ============================================================
+const cocktailData = {
+  emo: {
+    name: '赛博朋克孟婆汤', subtitle: '今夜，忘掉一切', emoji: '🌌',
+    color: '#7B2FFF', color2: '#FF6B9D',
+    message: '深夜的霓虹倒映在杯底，每一口都是对白天的温柔告别。你不需要假装坚强，今晚，就让微醺替你说晚安。',
+    recipe: [
+      { name:'紫罗兰利口酒', ratio:35, color:'#7B2FFF' },
+      { name:'荔枝蒸馏酒',   ratio:25, color:'#FF6B9D' },
+      { name:'蓝橙力娇酒',   ratio:20, color:'#00BFFF' },
+      { name:'苏打水',       ratio:20, color:'rgba(255,255,255,0.3)' },
+    ],
+    liquidColor: 'linear-gradient(180deg,#7B2FFF,#FF6B9D)',
+    glowColor: 'rgba(123,47,255,0.25)',
+  },
+  drunk: {
+    name: '霓虹暴击', subtitle: '今晚，放肆一次', emoji: '⚡',
+    color: '#FFE600', color2: '#FF3B5C',
+    message: '有些夜晚就是要用来燃烧的。酸得直皱眉，烈得够劲道，就像你今晚的心情——管他的，先干为敬。',
+    recipe: [
+      { name:'柠檬伏特加', ratio:40, color:'#FFE600' },
+      { name:'青柠汁',     ratio:30, color:'#00FF88' },
+      { name:'接骨木花糖浆',ratio:15, color:'#FF6B9D' },
+      { name:'气泡水',     ratio:15, color:'rgba(255,255,255,0.3)' },
+    ],
+    liquidColor: 'linear-gradient(180deg,#FF5C00,#FFD600)',
+    glowColor: 'rgba(255,92,0,0.25)',
+  },
+  romantic: {
+    name: '粉红星球', subtitle: '爱意，在杯沿蔓延', emoji: '🌸',
+    color: '#FF6B9D', color2: '#FFB347',
+    message: '玫瑰色的泡沫，像你今晚的心跳。微酸的口感提醒你，爱情从来不是纯甜的，但每一口都值得细细品味。',
+    recipe: [
+      { name:'草莓金酒',     ratio:35, color:'#FF6B9D' },
+      { name:'覆盆子利口酒', ratio:25, color:'#FF3B5C' },
+      { name:'柠檬汁',       ratio:20, color:'#FFE600' },
+      { name:'玫瑰苏打',     ratio:20, color:'rgba(255,200,200,0.4)' },
+    ],
+    liquidColor: 'linear-gradient(180deg,#FF6B9D,#FFB347)',
+    glowColor: 'rgba(255,107,157,0.25)',
+  },
+  inspire: {
+    name: '绿色代码', subtitle: '激活你的创意神经', emoji: '⚗️',
+    color: '#CCFF00', color2: '#00FFB2',
+    message: '清醒的微醺才是最高境界。这杯酒会让你的思维像霓虹灯一样闪烁，每一个想法都清晰得像代码一样精准。',
+    recipe: [
+      { name:'青苹果金酒', ratio:35, color:'#CCFF00' },
+      { name:'薄荷利口酒', ratio:25, color:'#00FFB2' },
+      { name:'青柠汁',     ratio:20, color:'#88FF00' },
+      { name:'汤力水',     ratio:20, color:'rgba(200,255,200,0.3)' },
+    ],
+    liquidColor: 'linear-gradient(180deg,#CCFF00,#00FFB2)',
+    glowColor: 'rgba(204,255,0,0.2)',
+  },
+}
+
+// ============================================================
+// Coze Bot 配置
+// ============================================================
+const COZE_CONFIG = {
+  botId: '7624134309867257907',
+  apiUrl: 'https://api.coze.cn/v3/chat',
+  apiKey: 'pat_hyeA9fawzgFbtlERWxh6swH52esQ3hctcVg2ieGarMIvjqxguI8gr0KBLugW7KKy'
+}
+
+// ============================================================
+// 状态 + 对话记忆
+// ============================================================
+let selectedMoodKey = null
+let steps = { ice: false, pour: false, shake: false }
+let chatHistory = []  // 对话记忆：[{role:'user'|'assistant', content:'...'}]
+let currentCozeResult = null  // 存储 Coze 返回的当前配方
+let conversationId = null  // Coze 会话 ID
+let isAiThinking = false
+
+// ============================================================
+// 打字机效果
+// ============================================================
+function typeText(el, text, speed, onDone) {
+  let i = 0
+  el.textContent = ''
+  const t = setInterval(() => {
+    if (i < text.length) { el.textContent += text[i++] }
+    else { clearInterval(t); if (onDone) onDone() }
+  }, speed)
+}
+
+// ============================================================
+// 记忆拼接：把历史对话拼成长文本（精简版 - 提速）
+// ============================================================
+function buildMemoryPrompt(newUserText) {
+  let prompt = ''
+  
+  // 只保留最近 2 条对话（1 轮），避免上下文过长
+  if (chatHistory.length > 0) {
+    const recentHistory = chatHistory.slice(-2)
+    if (recentHistory.length > 0) {
+      prompt += '上次对话：'
+      recentHistory.forEach(msg => {
+        const role = msg.role === 'user' ? '我' : '你'
+        prompt += `${role}说"${msg.content}" `
+      })
+      prompt += '\n'
+    }
+  }
+  
+  // 随机种子：让每次请求都不同，避免 Coze 返回固定配方
+  const seeds = [
+    '请给我一个今晚没人喝过的惊喜。',
+    '换一个我从没听说过的配方吧。',
+    '来点不一样的，越特别越好。',
+    '随机发挥，给我一个意想不到的。',
+    '今晚想尝试新东西，别重复上次的。',
+    '灵感来了就用，不要保守。',
+    '给我一个有故事感的配方。',
+    '这次换个风格，出乎意料一点。',
+  ]
+  const seed = seeds[Math.floor(Math.random() * seeds.length)]
+
+  // 精简的指令
+  prompt += `现在我的心情：${newUserText}\n${seed}\n请推荐一款鸡尾酒，用JSON格式回复：{"reply":"一句共情的话","name":"酒名","ingredients":["材料1 Xml","材料2 Yml"]}`
+  
+  return prompt
+}
+
+// ============================================================
+// 调用 Coze Bot API（流式版本 - 带超时）
+// ============================================================
+async function callCozeBot(userText) {
+  const startTime = Date.now()
+  console.log('[Coze 请求开始]', new Date().toLocaleTimeString())
+  
+  // 延长到 45 秒超时
+  const timeoutPromise = new Promise((_, reject) => {
+    setTimeout(() => reject(new Error('请求超时')), 45000)
+  })
+  
+  const fetchPromise = (async () => {
+    const prompt = buildMemoryPrompt(userText)
+
+    const response = await fetch(COZE_CONFIG.apiUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${COZE_CONFIG.apiKey}`
+      },
+      body: JSON.stringify({
+        bot_id: COZE_CONFIG.botId,
+        user_id: 'user_jiule',
+        stream: true,
+        additional_messages: [{
+          role: 'user',
+          content: prompt,
+          content_type: 'text'
+        }]
+      })
+    })
+
+    if (!response.ok) {
+      const errText = await response.text()
+      throw new Error(`Coze API ${response.status}: ${errText}`)
+    }
+
+    const reader = response.body.getReader()
+    const decoder = new TextDecoder('utf-8')
+    let buffer = ''
+    let fullAnswer = ''
+
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+
+      buffer += decoder.decode(value, { stream: true })
+      const lines = buffer.split('\n')
+      buffer = lines.pop() || ''
+
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue
+        const dataStr = line.slice(5).trim()
+        if (!dataStr || dataStr === '[DONE]') continue
+        try {
+          const data = JSON.parse(dataStr)
+          if (data.role === 'assistant' && data.type === 'answer' && data.content) {
+            fullAnswer += data.content
+          }
+        } catch (e) { /* 忽略 */ }
+      }
+    }
+
+    const totalTime = Date.now() - startTime
+    console.log(`[Coze 总耗时] ${totalTime}ms | 内容长度: ${fullAnswer.length}`)
+    console.log('[完整回答]', fullAnswer)
+
+    if (!fullAnswer) throw new Error('未获取到有效回答')
+    return parseCozeResponse(fullAnswer)
+  })()
+  
+  try {
+    return await Promise.race([fetchPromise, timeoutPromise])
+  } catch (error) {
+    console.warn('[使用降级方案]', error.message)
+    return fallbackResponse(userText)
+  }
+}
+
+// ============================================================
+// 读取 SSE 流，拼接 answer 类型的内容
+// ============================================================
+async function readSSEStream(response) {
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder('utf-8')
+  let buffer = ''
+  let answerText = ''
+
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+
+    buffer += decoder.decode(value, { stream: true })
+    const lines = buffer.split('\n')
+    buffer = lines.pop() // 保留不完整的最后一行
+
+    for (const line of lines) {
+      if (!line.startsWith('data:')) continue
+      const dataStr = line.slice(5).trim()
+      if (!dataStr || dataStr === '[DONE]') continue
+
+      try {
+        const data = JSON.parse(dataStr)
+        // 只拼接 answer 类型的增量内容
+        if (data.event === 'conversation.message.delta' &&
+            data.data?.role === 'assistant' &&
+            data.data?.type === 'answer') {
+          answerText += data.data.content || ''
+        }
+        // 兼容另一种格式
+        if (data.type === 'answer' && data.role === 'assistant') {
+          answerText += data.content || ''
+        }
+      } catch (e) {
+        // 忽略解析失败的行
+      }
+    }
+  }
+
+  return answerText
+}
+
+// ============================================================
+// 轮询 Coze 异步结果（完整修复版）
+// ============================================================
+async function pollCozeResult(chatId, conversationId, maxRetries = 20) {
+  for (let i = 0; i < maxRetries; i++) {
+    // 第一次立即查询，后续每次等待 1.5 秒
+    if (i > 0) {
+      await new Promise(r => setTimeout(r, 1500))
+    }
+    
+    try {
+      // 1. 先查询任务状态
+      const statusRes = await fetch(
+        `https://api.coze.cn/v3/chat/retrieve?conversation_id=${conversationId}&chat_id=${chatId}`,
+        { headers: { 'Authorization': `Bearer ${COZE_CONFIG.apiKey}` } }
+      )
+      const statusData = await statusRes.json()
+      console.log(`[Coze 轮询 ${i+1}/${maxRetries}]`, statusData)
+
+      if (statusData.data?.status === 'completed') {
+        console.log('[任务完成，获取消息]')
+        
+        // 2. 尝试多种方式获取消息
+        
+        // 方式A：从 retrieve 响应中直接获取
+        if (statusData.data.last_message && statusData.data.last_message.content) {
+          console.log('[方式A: 从 retrieve 获取]', statusData.data.last_message.content)
+          return parseCozeResponse(statusData.data.last_message.content)
+        }
+        
+        // 方式B：调用 message list API
+        try {
+          const msgRes = await fetch(
+            `https://api.coze.cn/v3/chat/message/list?conversation_id=${conversationId}&chat_id=${chatId}`,
+            { headers: { 'Authorization': `Bearer ${COZE_CONFIG.apiKey}` } }
+          )
+          const msgData = await msgRes.json()
+          console.log('[方式B: message list 响应]', msgData)
+          
+          let messages = msgData.data || msgData.messages || []
+          if (Array.isArray(messages) && messages.length > 0) {
+            const botMsg = messages.find(m => m.role === 'assistant' && m.type === 'answer')
+              || messages.find(m => m.role === 'assistant')
+            
+            if (botMsg && botMsg.content) {
+              console.log('[方式B: 找到消息]', botMsg.content)
+              return parseCozeResponse(botMsg.content)
+            }
+          }
+        } catch (msgErr) {
+          console.warn('[方式B 失败]', msgErr)
+        }
+        
+        // 方式C：使用降级方案
+        console.warn('[所有方式都未获取到消息，使用降级]')
+        const userInput = chatHistory[chatHistory.length - 1]?.content || '有点emo'
+        return fallbackResponse(userInput)
+      }
+
+      if (statusData.data?.status === 'failed' || statusData.data?.status === 'canceled') {
+        console.error('[任务失败]', statusData.data.status)
+        const userInput = chatHistory[chatHistory.length - 1]?.content || '有点emo'
+        return fallbackResponse(userInput)
+      }
+      
+      // 继续轮询
+      if (statusData.data?.status === 'in_progress' || statusData.data?.status === 'created') {
+        continue
+      }
+      
+    } catch (e) {
+      console.warn(`[轮询 ${i+1} 异常]`, e)
+      if (i === maxRetries - 1) {
+        const userInput = chatHistory[chatHistory.length - 1]?.content || '有点emo'
+        return fallbackResponse(userInput)
+      }
+    }
+  }
+  
+  console.warn('[轮询超时]')
+  const userInput = chatHistory[chatHistory.length - 1]?.content || '有点emo'
+  return fallbackResponse(userInput)
+}
+
+// ============================================================
+// 解析 Coze 返回的 JSON（最终修复版）
+// ============================================================
+function parseCozeResponse(content) {
+  try {
+    // 清理内容
+    let clean = content.trim()
+      .replace(/```json\s*/g, '')
+      .replace(/```\s*/g, '')
+
+    // 提取所有 JSON 对象
+    const allJsonMatches = []
+    let depth = 0, start = -1
+    for (let i = 0; i < clean.length; i++) {
+      if (clean[i] === '{') {
+        if (depth === 0) start = i
+        depth++
+      } else if (clean[i] === '}') {
+        depth--
+        if (depth === 0 && start !== -1) {
+          allJsonMatches.push(clean.slice(start, i + 1))
+          start = -1
+        }
+      }
+    }
+
+    console.log('[找到 JSON 数量]', allJsonMatches.length)
+
+    // 找到包含 ingredients 且数组非空的那个 JSON
+    for (const jsonStr of allJsonMatches) {
+      try {
+        const json = JSON.parse(jsonStr)
+        const ingredients = json.ingredients || json.ingredients_list || json.材料 || []
+        if (Array.isArray(ingredients) && ingredients.length > 0) {
+          const result = {
+            reply: json.reply || json.empathy_reply || json.message || '我理解你的感受',
+            name: json.name || json.recipe_name || json.酒名 || '特调鸡尾酒',
+            ingredients: ingredients,
+            moodKey: detectMoodFromText(content)
+          }
+          console.log('[✓ 解析成功]', result)
+          return result
+        }
+      } catch (e) { /* 继续尝试下一个 */ }
+    }
+
+    // 如果没找到带 ingredients 的，取最后一个有效 JSON
+    for (let i = allJsonMatches.length - 1; i >= 0; i--) {
+      try {
+        const json = JSON.parse(allJsonMatches[i])
+        if (json.name || json.reply) {
+          const result = {
+            reply: json.reply || json.empathy_reply || json.message || '我理解你的感受',
+            name: json.name || json.recipe_name || '特调鸡尾酒',
+            ingredients: json.ingredients || json.ingredients_list || ['基酒 30ml', '冰块适量'],
+            moodKey: detectMoodFromText(content)
+          }
+          console.log('[✓ 降级解析成功]', result)
+          return result
+        }
+      } catch (e) { /* 继续 */ }
+    }
+
+    console.warn('[未找到有效 JSON，使用本地降级]')
+    return fallbackResponse(content)
+
+  } catch (e) {
+    console.error('[parseCozeResponse 异常]', e.message)
+    return fallbackResponse(content)
+  }
+}
+
+// ============================================================
+// 降级方案：本地模拟
+// ============================================================
+function fallbackResponse(text) {
+  const moodKey = detectMoodFromText(text)
+  const data = cocktailData[moodKey] || cocktailData.emo
+  
+  return {
+    reply: `我感受到了你的情绪 ${data.emoji}\n${data.message}`,
+    name: data.name,
+    ingredients: data.recipe.map(r => `${r.name} ${r.ratio}ml`),
+    moodKey: moodKey
+  }
+}
+
+// hex 转 rgb 字符串（用于 rgba）
+function hexToRgb(hex) {
+  const r = parseInt(hex.slice(1,3),16)
+  const g = parseInt(hex.slice(3,5),16)
+  const b = parseInt(hex.slice(5,7),16)
+  return `${r},${g},${b}`
+}
+
+// 从材料字符串提取数量（ml/oz），无法解析则返回 null
+function parseIngredientRatio(ing) {
+  const m = ing.match(/(\d+(?:\.\d+)?)\s*(?:ml|oz|cl|g)/i)
+  return m ? parseFloat(m[1]) : null
+}
+
+// 根据材料列表计算各自的色条宽度百分比
+function calcRatios(ingredients) {
+  const TOTAL = 300  // 一杯调酒约 300ml
+  const nums = ingredients.map(parseIngredientRatio)
+  const knownSum = nums.reduce((s, n) => s + (n || 0), 0)
+  const unknownCount = nums.filter(n => n === null).length
+  // "补满"/"适量" 等平分剩余量
+  const remaining = Math.max(TOTAL - knownSum, 0)
+  const unknownVal = unknownCount > 0 ? remaining / unknownCount : 0
+  const vals = nums.map(n => n !== null ? n : unknownVal)
+  const total = vals.reduce((s, v) => s + v, 0) || 1
+  return vals.map(v => Math.max(3, Math.round(v / total * 100)))
+}
+
+// ============================================================
+// 从文本检测情绪类型
+// ============================================================
+function detectMoodFromText(text) {
+  if (/emo|难过|伤心|失落|低落|沮丧|孤独/.test(text)) return 'emo'
+  if (/压力|崩溃|爆炸|烦|累|焦虑|大醉|放肆/.test(text)) return 'drunk'
+  if (/浪漫|爱|喜欢|心动|微醺|甜|粉/.test(text)) return 'romantic'
+  if (/灵感|创意|激活|专注|清醒|代码/.test(text)) return 'inspire'
+  return 'emo'
+}
+
+// 启动第一条 AI 消息
+window.addEventListener('DOMContentLoaded', () => {
+  const el = document.getElementById('ai-text-1')
+  const cursor = document.getElementById('cursor-1')
+  const welcomeText = '今晚想喝点什么？可以和我说说你的心情~'
+  
+  typeText(el, welcomeText, 45, () => {
+    cursor.style.display = 'none'
+    setTimeout(() => {
+      const msg2 = document.getElementById('ai-msg-2')
+      msg2.style.display = 'flex'
+    }, 400)
+  })
+  
+  // 记录到历史
+  chatHistory.push({ role: 'assistant', content: welcomeText })
+})
+
+// ============================================================
+// 选择情绪标签（也走 Coze）
+// ============================================================
+async function selectMood(el, key, label) {
+  if (isAiThinking) return
+  
+  // 视觉震动反馈
+  el.style.transform = 'scale(0.92)'
+  setTimeout(() => { el.style.transform = '' }, 150)
+
+  // 清除其他选中
+  ;['tag-emo','tag-drunk','tag-romantic','tag-inspire'].forEach(id => {
+    const btn = document.getElementById(id)
+    if (btn) btn.style.boxShadow = ''
+  })
+  // 高亮当前选中
+  if (el) el.style.boxShadow = '0 0 0 2px #CCFF00, 0 0 12px rgba(204,255,0,0.4)'
+  selectedMoodKey = key
+
+  // 折叠所有已有配方卡片
+  collapseAllRecipeCards()
+
+  // 插入用户消息
+  appendUserMsg(label)
+  chatHistory.push({ role: 'user', content: label })
+  
+  // 显示思考中
+  isAiThinking = true
+  const thinkingId = showTypingIndicator()
+
+  try {
+    // 调用 Coze
+    const result = await callCozeBot(label)
+    removeTypingIndicator(thinkingId)
+    
+    // AI 回复
+    appendAiReply(result.reply)
+    chatHistory.push({ role: 'assistant', content: result.reply })
+    
+    // 配方卡片：等完成调配后再显示
+    setTimeout(() => {
+      currentCozeResult = result
+      setTimeout(() => showShaker(key), 600)
+    }, 400)
+    
+  } catch (error) {
+    removeTypingIndicator(thinkingId)
+    // 降级到原有逻辑
+    const data = cocktailData[key]
+    appendAiReply(`好的！我感受到了你的情绪 ${data.emoji}\n正在为你匹配专属配方「${data.name}」，准备好了吗？`)
+    setTimeout(() => showShaker(key), 800)
+  } finally {
+    isAiThinking = false
+  }
+}
+
+// ============================================================
+// 发送文字消息（接入 Coze + 记忆）
+// ============================================================
+async function sendMessage() {
+  if (isAiThinking) return
+  
+  const input = document.getElementById('user-input')
+  const text = input.value.trim()
+  if (!text) return
+  
+  // 折叠所有已有配方卡片
+  collapseAllRecipeCards()
+  
+  // 显示用户消息
+  appendUserMsg(text)
+  input.value = ''
+  
+  // 记录到历史
+  chatHistory.push({ role: 'user', content: text })
+  
+  // 显示思考中状态
+  isAiThinking = true
+  const thinkingId = showTypingIndicator()
+  
+  try {
+    // 调用 Coze Bot
+    const result = await callCozeBot(text)
+    
+    // 移除思考指示器
+    removeTypingIndicator(thinkingId)
+    
+    // 显示 AI 回复
+    appendAiReply(result.reply)
+    chatHistory.push({ role: 'assistant', content: result.reply })
+    
+    // 配方卡片：等完成调配后再显示，先存储结果
+    setTimeout(() => {
+      currentCozeResult = result
+      if (result.moodKey) {
+        selectedMoodKey = result.moodKey
+        setTimeout(() => showShaker(result.moodKey), 600)
+      }
+    }, 400)
+    
+  } catch (error) {
+    removeTypingIndicator(thinkingId)
+    appendAiReply('抱歉，我刚才走神了 😅 再说一遍？')
+    console.error('发送消息失败:', error)
+  } finally {
+    isAiThinking = false
+  }
+}
+
+function appendUserMsg(text) {
+  const container = document.getElementById('chat-flow')
+  const div = document.createElement('div')
+  div.style.cssText = 'display:flex;justify-content:flex-end;margin-bottom:8px;'
+  div.innerHTML = `<div class="bubble-user"><p style="font-size:14px;color:#111;font-weight:600;margin:0;white-space:pre-line;">${text}</p></div>`
+  container.appendChild(div)
+  scrollChat()
+}
+
+function appendAiReply(text) {
+  const container = document.getElementById('chat-flow')
+  const div = document.createElement('div')
+  div.style.cssText = 'display:flex;align-items:flex-start;gap:10px;margin-bottom:8px;padding-left:52px;'
+  div.innerHTML = `<div class="bubble-ai"><p style="font-size:14px;line-height:1.7;color:rgba(255,255,255,0.9);margin:0;white-space:pre-line;">${text}</p></div>`
+  container.appendChild(div)
+  scrollChat()
+}
+
+function scrollChat() {
+  const area = document.getElementById('main-scroll')
+  area.scrollTop = area.scrollHeight
+}
+
+// ============================================================
+// 渲染配方卡片（统一使用 Coze 配方）
+// ============================================================
+// 渲染配方卡片（支持折叠/展开）
+// ============================================================
+function appendRecipeCard(result, collapsed = false) {
+  const container = document.getElementById('chat-flow')
+  const cardId = 'recipe-card-' + Date.now()
+  const div = document.createElement('div')
+  div.className = 'recipe-card-wrap'
+  div.dataset.cardId = cardId
+  div.style.cssText = 'padding-left:52px; margin-bottom:12px;'
+
+  const ingredients = result.ingredients || []
+
+  // 折叠态内容
+  const collapsedTags = ingredients.map(ing =>
+    `<span style="display:inline-flex;align-items:center;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);border-radius:999px;padding:4px 10px;font-size:12px;color:rgba(255,255,255,0.8);margin:3px;">🧪 ${ing}</span>`
+  ).join('')
+
+  // 展开态内容
+  const expandedIngredients = ingredients.map((ing, i) => {
+    const colors = ['#7B2FFF','#FF5C00','#CCFF00','#FF6B9D','#00FFB2','#FFD600']
+    const c = colors[i % colors.length]
+    return `<div style="display:flex;align-items:center;gap:8px;">
+      <div style="width:8px;height:8px;border-radius:50%;background:${c};flex-shrink:0;"></div>
+      <span style="font-size:13px;color:rgba(255,255,255,0.8);">${ing}</span>
+    </div>`
+  }).join('')
+
+  const barSegments = ingredients.map((_, i) => {
+    const colors = ['#7B2FFF','#FF5C00','#CCFF00','#FF6B9D','#00FFB2','#FFD600']
+    const ratios = calcRatios(ingredients)
+    return `<div style="width:${ratios[i]}%;background:${colors[i % colors.length]};height:100%;"></div>`
+  }).join('')
+
+  // collapsed 参数决定初始显示哪个态
+  const collapsedDisplay = collapsed ? 'block' : 'none'
+  const expandedDisplay = collapsed ? 'none' : 'block'
+
+  div.innerHTML = `
+    <!-- 折叠态（默认隐藏，发新消息时才显示） -->
+    <div class="card-collapsed" style="
+      display:${collapsedDisplay};
+      background:linear-gradient(135deg,rgba(204,255,0,0.06) 0%,rgba(3,0,27,0.8) 100%);
+      border:1px solid rgba(204,255,0,0.3);border-radius:16px;padding:14px 16px;
+      cursor:pointer; transition: opacity .2s;
+    " onclick="toggleRecipeCard('${cardId}')">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+        <span style="font-size:20px;">🍸</span>
+        <div style="flex:1;">
+          <div style="font-size:15px;font-weight:900;color:#fff;letter-spacing:1px;">${result.name}</div>
+          <div style="font-size:11px;color:rgba(204,255,0,0.7);margin-top:1px;">酒酒为你推荐 · 点击展开</div>
+        </div>
+        <span style="font-size:16px;color:rgba(255,255,255,0.3);">›</span>
+      </div>
+      <div style="line-height:2;">${collapsedTags}</div>
+    </div>
+
+    <!-- 展开态（默认显示） -->
+    <div class="card-expanded" style="display:${expandedDisplay};
+      background:linear-gradient(135deg,rgba(204,255,0,0.06) 0%,rgba(3,0,27,0.8) 100%);
+      border:1px solid rgba(204,255,0,0.3);border-radius:16px;overflow:hidden;
+    ">
+      <div style="height:3px;background:linear-gradient(90deg,#7B2FFF,#CCFF00,#FF5C00);"></div>
+      <div style="padding:16px;">
+        <!-- 头部 -->
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-size:22px;">🍸</span>
+            <div>
+              <div style="font-size:16px;font-weight:900;color:#fff;letter-spacing:1px;">${result.name}</div>
+              <div style="font-size:11px;color:rgba(204,255,0,0.7);margin-top:1px;">酒酒为你推荐</div>
+            </div>
+          </div>
+          <button onclick="toggleRecipeCard('${cardId}')" style="
+            background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);
+            border-radius:999px;padding:4px 10px;color:rgba(255,255,255,0.4);
+            font-size:12px;cursor:pointer;">收起 ‹</button>
+        </div>
+        <!-- 配方色条 -->
+        <div style="margin-bottom:12px;">
+          <div style="font-size:11px;color:rgba(255,255,255,0.35);letter-spacing:1px;margin-bottom:6px;">配方比例</div>
+          <div style="display:flex;height:8px;border-radius:4px;overflow:hidden;margin-bottom:10px;">${barSegments}</div>
+          <div style="display:flex;flex-direction:column;gap:6px;">${expandedIngredients}</div>
+        </div>
+        <!-- 寄语 -->
+        ${result.reply ? `
+        <div style="display:flex;align-items:center;margin:12px -16px;">
+          <div style="width:12px;height:12px;border-radius:50%;background:#03001B;flex-shrink:0;"></div>
+          <div style="flex:1;border-top:1.5px dashed rgba(255,255,255,0.1);"></div>
+          <div style="width:12px;height:12px;border-radius:50%;background:#03001B;flex-shrink:0;"></div>
+        </div>
+        <div style="background:rgba(255,255,255,0.03);border-left:2px solid rgba(204,255,0,0.4);border-radius:0 8px 8px 0;padding:10px 12px;">
+          <div style="font-size:11px;color:rgba(255,255,255,0.35);margin-bottom:4px;letter-spacing:1px;">🍸 调酒师寄语</div>
+          <p style="font-size:13px;color:rgba(255,255,255,0.75);line-height:1.8;margin:0;">${result.reply}</p>
+        </div>` : ''}
+        <!-- 开始调制 -->
+        <button onclick="handleStartMixing()" style="
+          width:100%;height:44px;border-radius:12px;border:none;cursor:pointer;
+          background:linear-gradient(135deg,#CCFF00,#88DD00);
+          color:#000;font-size:13px;font-weight:900;letter-spacing:1px;
+          box-shadow:0 0 16px rgba(204,255,0,0.35);
+          display:flex;align-items:center;justify-content:center;gap:6px;
+          margin-top:14px;transition:transform .15s;
+        " onmousedown="this.style.transform='scale(0.97)'" onmouseup="this.style.transform='scale(1)'">
+          <span>✨</span><span>开始调制 →</span>
+        </button>
+      </div>
+    </div>
+  `
+  container.appendChild(div)
+  scrollChat()
+}
+
+// ============================================================
+// 折叠/展开配方卡片
+// ============================================================
+function toggleRecipeCard(cardId) {
+  const wrap = document.querySelector(`[data-card-id="${cardId}"]`)
+  if (!wrap) return
+  const collapsed = wrap.querySelector('.card-collapsed')
+  const expanded = wrap.querySelector('.card-expanded')
+  const isExpanded = expanded.style.display !== 'none'
+  collapsed.style.display = isExpanded ? 'block' : 'none'
+  expanded.style.display = isExpanded ? 'none' : 'block'
+}
+
+// ============================================================
+// 折叠所有已有的配方卡片，并把游戏结果卡片转为聊天流卡片
+// ============================================================
+function collapseAllRecipeCards() {
+  // 折叠聊天流中已有的展开卡片
+  document.querySelectorAll('.recipe-card-wrap').forEach(wrap => {
+    const collapsed = wrap.querySelector('.card-collapsed')
+    const expanded = wrap.querySelector('.card-expanded')
+    if (collapsed) collapsed.style.display = 'block'
+    if (expanded) expanded.style.display = 'none'
+  })
+
+  // 如果游戏区域有结果（shaker-section 可见且结果卡片已显示），
+  // 把它转成聊天流中的折叠配方卡片，然后隐藏游戏区域
+  const shakerSection = document.getElementById('shaker-section')
+  const resultCard = document.getElementById('result-card')
+  if (shakerSection.style.display !== 'none' &&
+      resultCard.style.display !== 'none' &&
+      currentCozeResult) {
+    // 插入折叠配方卡片到聊天流
+    appendRecipeCard(currentCozeResult, true)  // true = 直接折叠态
+    // 隐藏游戏区域
+    shakerSection.style.display = 'none'
+  }
+}
+
+// ============================================================
+// 点击"开始调制"按钮
+// ============================================================
+function handleStartMixing() {
+  if (selectedMoodKey) {
+    const shakerSection = document.getElementById('shaker-section')
+    if (shakerSection.style.display === 'none') {
+      showShaker(selectedMoodKey)
+    } else {
+      shakerSection.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
+}
+// ============================================================
+// 思考中指示器
+// ============================================================
+// 思考中指示器（逐字打字 + 轮播文案）
+// ============================================================
+const THINKING_TEXTS = [
+  '正在倾听你的心事...',
+  '酒酒眉头微皱，擦了擦手中的玻璃杯...',
+  '正在思考哪种风味最能治愈你...',
+  '走向酒柜，挑选基酒中...',
+  '马上就好，为你准备专属特调...',
+]
+
+function showTypingIndicator() {
+  const id = 'typing-' + Date.now()
+  const textId = id + '-text'
+  const container = document.getElementById('chat-flow')
+  const div = document.createElement('div')
+  div.id = id
+  div.style.cssText = 'display:flex;align-items:flex-start;gap:10px;margin-bottom:8px;padding-left:52px;'
+  div.innerHTML = `
+    <div class="bubble-ai" style="padding:12px 16px; min-width:80px;">
+      <p id="${textId}" style="font-size:13px;color:rgba(255,255,255,0.55);margin:0;line-height:1.6;font-style:italic;"></p>
+    </div>
+  `
+  container.appendChild(div)
+  scrollChat()
+
+  let idx = 0
+  let charTimer = null
+  let rotateTimer = null
+  let stopped = false
+
+  function typeText(text, onDone) {
+    const el = document.getElementById(textId)
+    if (!el) return
+    el.textContent = ''
+    let i = 0
+    charTimer = setInterval(() => {
+      if (stopped || !document.getElementById(textId)) {
+        clearInterval(charTimer)
+        return
+      }
+      if (i < text.length) {
+        el.textContent += text[i++]
+        scrollChat()
+      } else {
+        clearInterval(charTimer)
+        if (onDone) onDone()
+      }
+    }, 40)
+  }
+
+  function showNext() {
+    if (stopped) return
+    typeText(THINKING_TEXTS[idx], () => {
+      idx = (idx + 1) % THINKING_TEXTS.length
+      // 打完后停留 1.5s 再切换
+      rotateTimer = setTimeout(showNext, 1500)
+    })
+  }
+
+  showNext()
+
+  div._stop = () => {
+    stopped = true
+    clearInterval(charTimer)
+    clearTimeout(rotateTimer)
+  }
+  return id
+}
+
+function removeTypingIndicator(id) {
+  const el = document.getElementById(id)
+  if (el) {
+    if (el._stop) el._stop()
+    el.remove()
+  }
+}
+
+// ============================================================
+// 显示调酒模拟器
+// ============================================================
+function showShaker(key) {
+  const section = document.getElementById('shaker-section')
+  section.style.display = 'block'
+  section.scrollIntoView({ behavior: 'smooth', block: 'start' })
+
+  const data = cocktailData[key] || cocktailData.emo
+  const recipeName = currentCozeResult?.name || data.name
+  document.getElementById('shaker-glow').style.background =
+    `radial-gradient(circle, ${data.glowColor} 0%, transparent 70%)`
+  document.getElementById('shaker-title').textContent = `正在调制「${recipeName}」`
+
+  // 确保游戏区域可见，结果卡片隐藏
+  const gameArea = document.getElementById('game-area')
+  gameArea.style.display = 'block'
+  gameArea.style.opacity = '1'
+  gameArea.style.transform = ''
+  gameArea.style.pointerEvents = ''
+  const resultCard = document.getElementById('result-card')
+  resultCard.style.display = 'none'
+  resultCard.style.opacity = '0'
+
+  // 重置步骤
+  steps = { ice: false, pour: false, shake: false, _shaking: false, _resultShown: false }
+  document.getElementById('progress-bar').style.width = '0%'
+  ;['btn-ice','btn-pour','btn-shake'].forEach(id => {
+    document.getElementById(id).classList.remove('done')
+  })
+  const btnFinish = document.getElementById('btn-finish')
+  btnFinish.disabled = false
+  btnFinish.style.opacity = '1'
+  btnFinish.style.cursor = 'pointer'
+  ;['dot-1','dot-2','dot-3'].forEach(id => {
+    document.getElementById(id).style.background = 'rgba(255,255,255,0.2)'
+    document.getElementById(id).style.boxShadow = ''
+  })
+  document.getElementById('ice-container').innerHTML = ''
+  iceColTops = [ICE_BODY_H, ICE_BODY_H, ICE_BODY_H, ICE_BODY_H]
+  document.getElementById('bubble-container').innerHTML = ''
+  const liquid = document.getElementById('shaker-liquid')
+  liquid.style.height = '0px'
+  liquid.style.background = 'rgba(204,255,0,0.6)'
+}
+
+// ============================================================
+// 步骤1：加冰（可多次点击，冰块按体积堆叠）
+// ============================================================
+// 用列来追踪堆叠高度：把杯身宽度分成4列，每列记录当前堆到的 top 值
+// shaker-body 高度 140px，top 从 0（杯口）到 140px（杯底）
+// 冰块尺寸 12~20px，堆叠从底部往上
+const ICE_BODY_H = 128  // 杯身内可用高度（px），留出杯底厚度
+const ICE_COLS = 4      // 分4列
+let iceColTops = [ICE_BODY_H, ICE_BODY_H, ICE_BODY_H, ICE_BODY_H] // 每列当前堆叠顶部（从底往上，值越小越高）
+
+function addIce() {
+  steps.ice = true
+  if (!document.getElementById('btn-ice').classList.contains('done')) {
+    document.getElementById('btn-ice').classList.add('done')
+    document.getElementById('dot-1').style.background = '#88CCFF'
+    document.getElementById('dot-1').style.boxShadow = '0 0 8px #88CCFF'
+    document.getElementById('progress-bar').style.width = steps.pour ? '66%' : '33%'
+  }
+
+  const container = document.getElementById('ice-container')
+  const count = 1 + Math.floor(Math.random() * 2)
+
+  for (let i = 0; i < count; i++) {
+    setTimeout(() => {
+      // 随机冰块尺寸
+      const size = 12 + Math.floor(Math.random() * 9)  // 12~20px
+      // 选最低的列（top 值最大的）放冰块
+      const col = iceColTops.indexOf(Math.max(...iceColTops))
+      // 列的水平位置：每列宽约 25%，加随机偏移
+      const colW = 68 / ICE_COLS  // ice-container 宽约 68px（杯身内）
+      const leftPx = col * colW + Math.random() * (colW - size)
+      const leftPct = (leftPx / 68 * 100).toFixed(1)
+      // 落点：当前列顶部往上放一块冰
+      const landTop = iceColTops[col] - size
+      // 更新该列堆叠高度
+      iceColTops[col] = landTop - 1  // 1px 间隙
+      // 随机旋转
+      const rot = (Math.random() * 24 - 12).toFixed(1)
+
+      const ice = document.createElement('div')
+      ice.className = 'ice-cube'
+      ice.style.cssText = `
+        position: absolute;
+        width: ${size}px;
+        height: ${size}px;
+        left: ${leftPct}%;
+        top: ${landTop}px;
+        --from: -${size + 4}px;
+        --land: ${landTop}px;
+        --rot: ${rot}deg;
+        transform: rotate(${rot}deg);
+        animation: ice-drop .4s ${i * 0.18}s cubic-bezier(.4,0,.2,1) both,
+                   ice-float 2.2s ${i * 0.18 + 0.4}s ease-in-out infinite alternate;
+      `
+      container.appendChild(ice)
+    }, i * 180)
+  }
+
+  checkComplete()
+}
+
+// ============================================================
+// 步骤2：倒入基酒（可多次点击，液体越来越满）
+// ============================================================
+function pourSpirit() {
+  steps.pour = true
+  if (!document.getElementById('btn-pour').classList.contains('done')) {
+    document.getElementById('btn-pour').classList.add('done')
+    document.getElementById('dot-2').style.background = '#FFB347'
+    document.getElementById('dot-2').style.boxShadow = '0 0 8px #FFB347'
+    document.getElementById('progress-bar').style.width = steps.ice ? '66%' : '33%'
+  }
+
+  const data = cocktailData[selectedMoodKey]
+  const liquid = document.getElementById('shaker-liquid')
+  // 每次倒入增加液体高度，最多到 105px（接近杯口）
+  const curH = parseInt(liquid.style.height) || 0
+  const newH = Math.min(curH + 22, 105)
+  liquid.style.background = data.liquidColor
+  liquid.style.height = newH + 'px'
+
+  // 每次倒入新增气泡
+  const container = document.getElementById('bubble-container')
+  for (let i = 0; i < 4; i++) {
+    const b = document.createElement('div')
+    b.className = 'bubble-particle'
+    const size = 2 + Math.random() * 5
+    b.style.cssText = `width:${size}px;height:${size}px;left:${10+Math.random()*70}%;animation-delay:${Math.random()*1.2}s;`
+    container.appendChild(b)
+    setTimeout(() => b.remove(), 2000)
+  }
+
+  // 倒酒涟漪效果
+  const ripple = document.createElement('div')
+  ripple.style.cssText = `
+    position:absolute;top:${110 - newH - 8}px;left:50%;transform:translateX(-50%);
+    width:60px;height:6px;border-radius:50%;
+    background:rgba(255,255,255,0.25);
+    animation:pour-ripple .5s ease-out forwards;
+    pointer-events:none;
+  `
+  document.getElementById('shaker-body').appendChild(ripple)
+  setTimeout(() => ripple.remove(), 600)
+
+  checkComplete()
+}
+
+// ============================================================
+// 步骤3：疯狂摇晃（可多次点击，每次都摇）
+// ============================================================
+function shakeIt() {
+  if (steps._shaking) return  // 防止摇晃中重复触发
+  steps.shake = true
+  steps._shaking = true
+
+  document.getElementById('btn-shake').classList.add('done')
+  document.getElementById('dot-3').style.background = '#CCFF00'
+  document.getElementById('dot-3').style.boxShadow = '0 0 8px #CCFF00'
+  document.getElementById('progress-bar').style.width = '100%'
+
+  const shaker = document.getElementById('shaker-main')
+  shaker.classList.add('shaking')
+
+  // 摇晃时液体溅起（短暂增高再回落）
+  const liquid = document.getElementById('shaker-liquid')
+  const baseH = parseInt(liquid.style.height) || 55
+  liquid.style.height = Math.min(baseH + 15, 115) + 'px'
+
+  // 摇晃时产生气泡
+  const container = document.getElementById('bubble-container')
+  for (let i = 0; i < 8; i++) {
+    const b = document.createElement('div')
+    b.className = 'bubble-particle'
+    const size = 2 + Math.random() * 4
+    b.style.cssText = `width:${size}px;height:${size}px;left:${5+Math.random()*80}%;animation-delay:${Math.random()*0.8}s;`
+    container.appendChild(b)
+    setTimeout(() => b.remove(), 2000)
+  }
+
+  setTimeout(() => {
+    shaker.classList.remove('shaking')
+    liquid.style.height = baseH + 'px'
+    steps._shaking = false
+    spawnConfetti()
+  }, 1600)
+
+  checkComplete()
+}
+
+// ============================================================
+// 粒子爆炸
+// ============================================================
+function spawnConfetti() {
+  const container = document.getElementById('confetti-container')
+  const colors = ['#CCFF00','#FF5C00','#FFD600','#7B2FFF','#FF6B9D','#00FFB2']
+  for (let i = 0; i < 20; i++) {
+    const p = document.createElement('div')
+    p.className = 'confetti-piece'
+    const tx = (Math.random() - 0.5) * 120
+    const ty = (Math.random() - 0.5) * 120
+    const rot = Math.random() * 360
+    p.style.cssText = `
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      left:50%; top:50%;
+      --tx:${tx}px; --ty:${ty}px; --rot:${rot}deg;
+      border-radius:${Math.random()>0.5?'50%':'2px'};
+    `
+    container.appendChild(p)
+    setTimeout(() => p.remove(), 900)
+  }
+}
+
+// ============================================================
+// 显示结果卡片（覆盖游戏区域，带动画）
+// ============================================================
+// 显示结果卡片（新版 greeting card 风格）
+// ============================================================
+function showResult() {
+  const fallback = cocktailData[selectedMoodKey] || cocktailData.emo
+  const coze = currentCozeResult
+
+  const name = coze?.name || fallback.name
+  const message = coze?.reply || fallback.message
+  const ingredients = coze?.ingredients || fallback.recipe.map(r => `${r.name} ${r.ratio}ml`)
+  const colors = ['#7B2FFF','#FF5C00','#CCFF00','#FF6B9D','#00FFB2','#FFD600']
+
+  // 酒名 & 寄语
+  document.getElementById('result-name').textContent = name
+  document.getElementById('result-subtitle').textContent = ''
+  document.getElementById('result-message').textContent = message
+
+  // 大 emoji
+  document.getElementById('result-big-emoji').textContent = fallback.emoji
+
+  // 底色：用 fallback 的主色调做渐变，营造"酒的颜色"氛围
+  const c1 = fallback.color
+  const c2 = fallback.color2
+  document.getElementById('result-bg').style.background =
+    `linear-gradient(160deg, ${c1} 0%, ${c2} 60%, #03001B 100%)`
+  document.getElementById('result-glow').style.background = c1
+
+  // 信息区底色（哑光磨砂，漏出酒的颜色）
+  document.getElementById('result-info-area').style.background =
+    `linear-gradient(180deg, rgba(${hexToRgb(c1)},0.18) 0%, rgba(10,6,28,0.75) 100%)`
+
+  // 按钮区底色（酒的主色调）
+  document.getElementById('result-btn-area').style.background =
+    `linear-gradient(90deg, ${c1}e0, ${c2}e0)`
+  document.getElementById('btn-save').style.background =
+    `linear-gradient(135deg, ${c1}, ${c2})`
+
+  // 票根锯齿圆点颜色（跟外层背景一致）
+  const dotBg = 'rgba(12,8,30,0.9)'
+  document.getElementById('result-dot-l').style.background = dotBg
+  document.getElementById('result-dot-r').style.background = dotBg
+
+  // 配方色条 & 标签
+  const bar = document.getElementById('recipe-bar')
+  const legend = document.getElementById('recipe-legend')
+  bar.innerHTML = ''
+  legend.innerHTML = ''
+  const ratios = calcRatios(ingredients)
+  ingredients.forEach((ing, i) => {
+    const color = colors[i % colors.length]
+    const seg = document.createElement('div')
+    seg.style.cssText = `width:${ratios[i]}%;background:${color};height:100%;`
+    bar.appendChild(seg)
+    const tag = document.createElement('span')
+    tag.style.cssText = `
+      display:inline-flex;align-items:center;gap:5px;
+      background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.15);
+      border-radius:999px;padding:4px 10px;font-size:12px;color:rgba(255,255,255,0.85);
+    `
+    tag.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:${color};flex-shrink:0;display:inline-block;"></span>${ing}`
+    legend.appendChild(tag)
+  })
+
+  // 游戏区域淡出
+  const gameArea = document.getElementById('game-area')
+  gameArea.style.opacity = '0'
+  gameArea.style.transform = 'scale(0.96)'
+  gameArea.style.pointerEvents = 'none'
+
+  // 结果卡片淡入
+  setTimeout(() => {
+    gameArea.style.display = 'none'
+    const resultCard = document.getElementById('result-card')
+    resultCard.style.display = 'block'
+    requestAnimationFrame(() => { resultCard.style.opacity = '1' })
+    resultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, 350)
+}
+
+// ============================================================
+// 检查是否全部完成
+// ============================================================
+function checkComplete() {
+  if (steps.ice && steps.pour && !steps.shake) {
+    document.getElementById('shaker-subtitle').textContent = '最后一步：疯狂摇晃！'
+  }
+}
+
+// ============================================================
+// 完成调配
+// ============================================================
+function finishBrew() {
+  const btn = document.getElementById('btn-finish')
+  btn.disabled = true
+  btn.style.opacity = '0.6'
+  btn.style.cursor = 'default'
+
+  spawnConfetti()
+  appendAiReply('调配完成 ✨ 你的专属配方已解锁！')
+  setTimeout(showResult, 600)
+}
+
+// ============================================================
+// 保存 / 分享
+// ============================================================
+function saveCard() {
+  // 模拟保存
+  const btn = event.currentTarget
+  btn.textContent = '✓ 已保存到相册'
+  btn.style.background = 'rgba(204,255,0,0.3)'
+  setTimeout(() => {
+    btn.innerHTML = '📸 保存海报'
+    btn.style.background = '#CCFF00'
+  }, 2000)
+}
+
+function shareSocial() {
+  alert('正在寻找同款酒友...\n（社交功能开发中）')
+}
+
+// ============================================================
+// 重置游戏区域（不清空对话）
+// ============================================================
+function resetGame() {
+  const gameArea = document.getElementById('game-area')
+  const resultCard = document.getElementById('result-card')
+
+  // 结果卡片淡出
+  resultCard.style.opacity = '0'
+  setTimeout(() => {
+    resultCard.style.display = 'none'
+    // 游戏区域恢复
+    gameArea.style.display = 'block'
+    gameArea.style.transform = ''
+    gameArea.style.pointerEvents = ''
+    requestAnimationFrame(() => { gameArea.style.opacity = '1' })
+  }, 350)
+
+  // 重置游戏状态
+  steps = { ice: false, pour: false, shake: false, _shaking: false, _resultShown: false }
+  document.getElementById('progress-bar').style.width = '0%'
+  ;['btn-ice','btn-pour','btn-shake'].forEach(id => {
+    document.getElementById(id).classList.remove('done')
+  })
+  const btnFinish = document.getElementById('btn-finish')
+  btnFinish.disabled = false
+  btnFinish.style.opacity = '1'
+  btnFinish.style.cursor = 'pointer'
+  ;['dot-1','dot-2','dot-3'].forEach(id => {
+    document.getElementById(id).style.background = 'rgba(255,255,255,0.2)'
+    document.getElementById(id).style.boxShadow = ''
+  })
+  document.getElementById('ice-container').innerHTML = ''
+  iceColTops = [ICE_BODY_H, ICE_BODY_H, ICE_BODY_H, ICE_BODY_H]
+  document.getElementById('bubble-container').innerHTML = ''
+  const liquid = document.getElementById('shaker-liquid')
+  liquid.style.height = '0px'
+  liquid.style.background = 'rgba(204,255,0,0.6)'
+  document.getElementById('shaker-subtitle').textContent = '按顺序操作，解锁你的专属配方'
+}
+
+// Enter 发送
+document.getElementById('user-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') sendMessage()
+})
+</script>
+</body>
+</html>

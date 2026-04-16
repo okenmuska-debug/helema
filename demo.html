@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>喝了吗 · 整体演示</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    ::-webkit-scrollbar { display: none; }
+
+    body {
+      background: #080010;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+      overflow: hidden;
+    }
+
+    /* ── 顶部品牌栏 ── */
+    .top-bar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 52px;
+      background: rgba(3,0,27,0.95);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      z-index: 1000;
+    }
+    .brand {
+      font-size: 18px;
+      font-weight: 900;
+      color: #fff;
+      letter-spacing: 3px;
+    }
+    .brand span { color: #CCFF00; }
+    .top-hint {
+      font-size: 12px;
+      color: rgba(255,255,255,0.3);
+      letter-spacing: 1px;
+    }
+
+    /* ── 手机壳容器 ── */
+    .phone-shell {
+      position: relative;
+      margin-top: 52px;
+      /* 手机外壳尺寸 */
+      width: 375px;
+      height: calc(100vh - 52px - 20px);
+      max-height: 780px;
+      background: #111;
+      border-radius: 44px;
+      box-shadow:
+        0 0 0 2px #2a2a2a,
+        0 0 0 4px #1a1a1a,
+        0 30px 80px rgba(0,0,0,0.8),
+        0 0 60px rgba(204,255,0,0.06);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 顶部刘海 */
+    .phone-notch {
+      position: absolute;
+      top: 0; left: 50%;
+      transform: translateX(-50%);
+      width: 120px; height: 28px;
+      background: #111;
+      border-radius: 0 0 18px 18px;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .notch-cam {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: #222;
+      border: 1px solid #333;
+    }
+    .notch-speaker {
+      width: 40px; height: 4px;
+      border-radius: 2px;
+      background: #222;
+    }
+
+    /* 侧边按钮 */
+    .phone-btn-right {
+      position: absolute;
+      right: -3px; top: 120px;
+      width: 3px; height: 60px;
+      background: #2a2a2a;
+      border-radius: 0 2px 2px 0;
+    }
+    .phone-btn-left-1 {
+      position: absolute;
+      left: -3px; top: 100px;
+      width: 3px; height: 30px;
+      background: #2a2a2a;
+      border-radius: 2px 0 0 2px;
+    }
+    .phone-btn-left-2 {
+      position: absolute;
+      left: -3px; top: 145px;
+      width: 3px; height: 50px;
+      background: #2a2a2a;
+      border-radius: 2px 0 0 2px;
+    }
+    .phone-btn-left-3 {
+      position: absolute;
+      left: -3px; top: 210px;
+      width: 3px; height: 50px;
+      background: #2a2a2a;
+      border-radius: 2px 0 0 2px;
+    }
+
+    /* 屏幕区域 */
+    .phone-screen {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      border-radius: 40px;
+      background: #03001B;
+    }
+
+    /* iframe 页面 */
+    .page-frame {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: none;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .3s;
+    }
+    .page-frame.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* 页面切换过渡遮罩 */
+    .screen-mask {
+      position: absolute;
+      inset: 0;
+      background: #03001B;
+      z-index: 50;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s;
+      border-radius: 40px;
+    }
+    .screen-mask.flash {
+      opacity: 1;
+    }
+
+    /* ── 底部 TabBar（在手机壳内） ── */
+    .tabbar {
+      position: relative;
+      flex-shrink: 0;
+      height: 72px;
+      background: rgba(3,0,27,0.92);
+      backdrop-filter: blur(20px);
+      border-top: 1px solid rgba(255,255,255,0.07);
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      padding: 0 8px 8px;
+      z-index: 200;
+      border-radius: 0 0 40px 40px;
+    }
+
+    .tab-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+      flex: 1;
+      padding: 6px 0;
+      border-radius: 12px;
+      transition: background .2s;
+      position: relative;
+    }
+    .tab-item:active { background: rgba(255,255,255,0.05); }
+
+    .tab-icon {
+      width: 22px;
+      height: 22px;
+      color: rgba(255,255,255,0.35);
+      transition: color .2s, filter .2s, transform .2s;
+    }
+    .tab-label {
+      font-size: 10px;
+      color: rgba(255,255,255,0.35);
+      font-weight: 400;
+      transition: color .2s;
+    }
+
+    .tab-item.active .tab-icon {
+      color: #CCFF00;
+      filter: drop-shadow(0 0 6px rgba(204,255,0,0.6));
+      transform: scale(1.1);
+    }
+    .tab-item.active .tab-label {
+      color: #CCFF00;
+      font-weight: 700;
+    }
+
+    /* 发布按钮特殊样式 */
+    .tab-publish {
+      position: relative;
+    }
+    .tab-publish .pub-ring {
+      position: absolute;
+      top: -14px;
+      width: 52px; height: 52px;
+      border-radius: 50%;
+      background: #0a0a14;
+      border: 2px solid rgba(204,255,0,0.4);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 0 3px rgba(204,255,0,0.08), 0 0 16px rgba(204,255,0,0.2);
+      transition: box-shadow .2s;
+    }
+    .tab-publish.active .pub-ring {
+      box-shadow: 0 0 0 4px rgba(204,255,0,0.15), 0 0 24px rgba(204,255,0,0.4);
+    }
+    .tab-publish .tab-label { margin-top: 24px; }
+
+    /* 消息红点 */
+    .red-dot {
+      position: absolute;
+      top: 2px; right: 18px;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #FF3B5C;
+      border: 1.5px solid #03001B;
+      animation: pulse-dot 1.5s ease-in-out infinite;
+    }
+    @keyframes pulse-dot {
+      0%,100% { transform: scale(1); }
+      50%      { transform: scale(1.3); }
+    }
+
+    /* ── 右侧页面导航面板 ── */
+    .nav-panel {
+      position: fixed;
+      right: 24px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 500;
+    }
+    .nav-btn {
+      width: 44px; height: 44px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      font-size: 18px;
+      transition: all .2s;
+      position: relative;
+    }
+    .nav-btn:hover {
+      background: rgba(204,255,0,0.1);
+      border-color: rgba(204,255,0,0.3);
+      box-shadow: 0 0 12px rgba(204,255,0,0.2);
+    }
+    .nav-btn.active {
+      background: rgba(204,255,0,0.15);
+      border-color: #CCFF00;
+      box-shadow: 0 0 16px rgba(204,255,0,0.3);
+    }
+    .nav-tooltip {
+      position: absolute;
+      right: 52px;
+      background: rgba(3,0,27,0.95);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 12px;
+      color: #fff;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s;
+    }
+    .nav-btn:hover .nav-tooltip { opacity: 1; }
+
+    /* ── 左侧页面信息 ── */
+    .info-panel {
+      position: fixed;
+      left: 24px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 500;
+      max-width: 180px;
+    }
+    .info-title {
+      font-size: 22px;
+      font-weight: 900;
+      color: #fff;
+      line-height: 1.2;
+    }
+    .info-title span { color: #CCFF00; }
+    .info-desc {
+      font-size: 12px;
+      color: rgba(255,255,255,0.35);
+      line-height: 1.6;
+      margin-top: 4px;
+    }
+    .info-tag {
+      display: inline-block;
+      background: rgba(204,255,0,0.1);
+      border: 1px solid rgba(204,255,0,0.25);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 11px;
+      color: #CCFF00;
+      margin-top: 6px;
+    }
+
+    /* 页面指示点 */
+    .page-dots {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 16px;
+    }
+    .page-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.2);
+      transition: all .3s;
+      cursor: pointer;
+    }
+    .page-dot.active {
+      background: #CCFF00;
+      box-shadow: 0 0 8px #CCFF00;
+      height: 20px;
+      border-radius: 3px;
+    }
+
+    /* 键盘快捷键提示 */
+    .kbd-hint {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 12px;
+      z-index: 500;
+    }
+    .kbd {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px;
+      padding: 5px 12px;
+      font-size: 11px;
+      color: rgba(255,255,255,0.35);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .kbd b {
+      background: rgba(255,255,255,0.1);
+      border-radius: 4px;
+      padding: 1px 6px;
+      color: rgba(255,255,255,0.6);
+      font-size: 12px;
+    }
+
+    /* 背景装饰 */
+    .bg-glow-1 {
+      position: fixed;
+      top: 20%; left: 10%;
+      width: 300px; height: 300px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(123,47,255,0.08) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .bg-glow-2 {
+      position: fixed;
+      bottom: 20%; right: 10%;
+      width: 250px; height: 250px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(204,255,0,0.06) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    /* 响应式：小屏隐藏侧边面板 */
+    @media (max-width: 900px) {
+      .info-panel, .nav-panel, .kbd-hint { display: none; }
+      body { justify-content: flex-start; }
+      .phone-shell {
+        width: 100vw;
+        max-width: 430px;
+        height: calc(100vh - 52px);
+        max-height: none;
+        border-radius: 0;
+        margin-top: 52px;
+      }
+      .phone-notch, .phone-btn-right,
+      .phone-btn-left-1, .phone-btn-left-2, .phone-btn-left-3 { display: none; }
+      .phone-screen { border-radius: 0; }
+      .tabbar { border-radius: 0; }
+      .screen-mask { border-radius: 0; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- 背景装饰 -->
+<div class="bg-glow-1"></div>
+<div class="bg-glow-2"></div>
+
+<!-- 顶部品牌栏 -->
+<div class="top-bar">
+  <div class="brand">喝了<span>吗</span></div>
+  <div class="top-hint">AIGC · 夜间社交小程序 · 原型演示</div>
+  <div style="font-size:12px;color:rgba(255,255,255,0.2);">v1.0 Demo</div>
+</div>
+
+<!-- 左侧信息面板 -->
+<div class="info-panel" id="info-panel">
+  <div style="font-size:11px;color:rgba(255,255,255,0.25);letter-spacing:2px;margin-bottom:4px;">当前页面</div>
+  <div class="info-title" id="info-title">首页</div>
+  <div class="info-desc" id="info-desc">品牌 Slogan · 搜索 · Banner · 功能金刚区 · 瀑布流发现</div>
+  <div class="info-tag" id="info-tag">✦ 首页</div>
+
+  <!-- 页面指示点 -->
+  <div class="page-dots">
+    <div class="page-dot active" onclick="switchPage(0)"></div>
+    <div class="page-dot" onclick="switchPage(1)"></div>
+    <div class="page-dot" onclick="switchPage(2)"></div>
+    <div class="page-dot" onclick="switchPage(3)"></div>
+    <div class="page-dot" onclick="switchPage(4)"></div>
+    <div class="page-dot" onclick="switchPage(5)"></div>
+  </div>
+</div>
+
+<!-- 手机壳 -->
+<div class="phone-shell">
+  <!-- 刘海 -->
+  <div class="phone-notch">
+    <div class="notch-cam"></div>
+    <div class="notch-speaker"></div>
+    <div class="notch-cam"></div>
+  </div>
+  <!-- 侧边按钮 -->
+  <div class="phone-btn-right"></div>
+  <div class="phone-btn-left-1"></div>
+  <div class="phone-btn-left-2"></div>
+  <div class="phone-btn-left-3"></div>
+
+  <!-- 屏幕 -->
+  <div class="phone-screen">
+    <!-- 切换遮罩 -->
+    <div class="screen-mask" id="screen-mask"></div>
+
+    <!-- 页面 iframe -->
+    <iframe class="page-frame active" id="frame-0" src="index.html"        title="首页"></iframe>
+    <iframe class="page-frame"        id="frame-1" src="explore.html"      title="探索"     data-loaded="false"></iframe>
+    <iframe class="page-frame"        id="frame-2" src="publish.html"      title="发布"     data-loaded="false"></iframe>
+    <iframe class="page-frame"        id="frame-3" src="message.html"      title="消息"     data-loaded="false"></iframe>
+    <iframe class="page-frame"        id="frame-4" src="mine.html"         title="我的"     data-loaded="false"></iframe>
+    <iframe class="page-frame"        id="frame-5" src="ai-bartender.html" title="情绪调酒" data-loaded="false"></iframe>
+    <iframe class="page-frame"        id="frame-6" src="activities.html"   title="微醺活动" data-loaded="false"></iframe>
+  </div>
+
+  <!-- 底部 TabBar -->
+  <div class="tabbar">
+
+    <!-- 首页 -->
+    <div class="tab-item active" id="tab-0" onclick="switchPage(0)">
+      <svg class="tab-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+        <polyline points="9 22 9 12 15 12 15 22"/>
+      </svg>
+      <span class="tab-label">首页</span>
+    </div>
+
+    <!-- 探索 -->
+    <div class="tab-item" id="tab-1" onclick="switchPage(1)">
+      <svg class="tab-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/>
+        <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
+      </svg>
+      <span class="tab-label">探索</span>
+    </div>
+
+    <!-- 发布（凸起） -->
+    <div class="tab-item tab-publish" id="tab-2" onclick="switchPage(2)">
+      <div class="pub-ring">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#CCFF00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 5v14M5 12h14"/>
+        </svg>
+      </div>
+      <span class="tab-label">调酒</span>
+    </div>
+
+    <!-- 消息 -->
+    <div class="tab-item" id="tab-3" onclick="switchPage(3)">
+      <div style="position:relative;display:flex;align-items:center;justify-content:center;">
+        <svg class="tab-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+        </svg>
+        <span class="red-dot"></span>
+      </div>
+      <span class="tab-label">消息</span>
+    </div>
+
+    <!-- 我的 -->
+    <div class="tab-item" id="tab-4" onclick="switchPage(4)">
+      <svg class="tab-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+        <circle cx="12" cy="7" r="4"/>
+      </svg>
+      <span class="tab-label">我的</span>
+    </div>
+
+  </div>
+</div>
+
+<!-- 右侧快速导航 -->
+<div class="nav-panel">
+  <div class="nav-btn active" id="nav-0" onclick="switchPage(0)">
+    🏠
+    <div class="nav-tooltip">首页</div>
+  </div>
+  <div class="nav-btn" id="nav-1" onclick="switchPage(1)">
+    🗺️
+    <div class="nav-tooltip">探索 · LBS附近</div>
+  </div>
+  <div class="nav-btn" id="nav-2" onclick="switchPage(2)">
+    ✏️
+    <div class="nav-tooltip">发布动态</div>
+  </div>
+  <div class="nav-btn" id="nav-3" onclick="switchPage(3)">
+    🔔
+    <div class="nav-tooltip">消息</div>
+  </div>
+  <div class="nav-btn" id="nav-4" onclick="switchPage(4)">
+    ⚗️
+    <div class="nav-tooltip">我的</div>
+  </div>
+  <div class="nav-btn" id="nav-5" onclick="switchPage(5)">
+    🤖
+    <div class="nav-tooltip">AI情绪调酒</div>
+  </div>
+</div>
+
+<!-- 键盘快捷键提示 -->
+<div class="kbd-hint">
+  <div class="kbd"><b>←</b><b>→</b> 切换页面</div>
+  <div class="kbd"><b>1</b>~<b>4</b> 快速跳转</div>
+</div>
+
+<script>
+// ============================================================
+// 页面配置
+// ============================================================
+const pages = [
+  {
+    title: '首页',
+    desc: '品牌 Slogan · 搜索栏 · 限时 Banner · 功能金刚区 · 瀑布流发现',
+    tag: '✦ 首页',
+    tab: 0,
+  },
+  {
+    title: 'LBS 探索',
+    desc: '深色地图 · 商家定位气泡 · 抽屉列表 · 筛选排序 · 到店打卡',
+    tag: '📍 探索',
+    tab: 1,
+  },
+  {
+    title: '发布动态',
+    desc: '上传图片/视频 · 添加配文 · 关联活动Tag · 关联酒吧',
+    tag: '✏️ 发布',
+    tab: 2,
+  },
+  {
+    title: '消息',
+    desc: '系统通知 · 群聊消息 · 好友互动 · AI调酒师推送',
+    tag: '🔔 消息',
+    tab: 3,
+  },
+  {
+    title: '我的',
+    desc: '个人中心 · 积分等级 · 微醺日历 · 成就徽章',
+    tag: '⚗️ 我的',
+    tab: 4,
+  },
+  {
+    title: 'AI 情绪调酒',
+    desc: '打字机对话 · 情绪标签 · 摇酒壶动画 · 专属酒卡生成',
+    tag: '🤖 AI调酒',
+    tab: 2,
+  },
+]
+
+let currentPage = 0
+
+// ============================================================
+// 切换页面
+// ============================================================
+function switchPage(idx) {
+  if (idx === currentPage) return
+
+  const mask = document.getElementById('screen-mask')
+
+  // 闪烁过渡
+  mask.classList.add('flash')
+  setTimeout(() => {
+    // 切换 iframe
+    document.querySelectorAll('.page-frame').forEach((f, i) => {
+      f.classList.toggle('active', i === idx)
+      // 切换时重置滚动到顶部
+      if (i === idx) {
+        try { f.contentWindow.scrollTo(0, 0) } catch(e) {}
+      }
+    })
+
+    // 情绪调酒页（idx=5）隐藏 TabBar，其他页显示
+    const tabbar = document.querySelector('.tabbar')
+    if (idx === 5) {
+      tabbar.style.display = 'none'
+    } else {
+      tabbar.style.display = ''
+    }
+
+    // 更新 TabBar
+    document.querySelectorAll('.tab-item').forEach((t, i) => {
+      t.classList.toggle('active', i === pages[idx].tab)
+    })
+
+    // 更新右侧导航
+    document.querySelectorAll('.nav-btn').forEach((b, i) => {
+      b.classList.toggle('active', i === idx)
+    })
+
+    // 更新左侧信息
+    document.getElementById('info-title').textContent = pages[idx].title
+    document.getElementById('info-desc').textContent  = pages[idx].desc
+    document.getElementById('info-tag').textContent   = pages[idx].tag
+
+    // 更新指示点
+    document.querySelectorAll('.page-dot').forEach((d, i) => {
+      d.classList.toggle('active', i === idx)
+    })
+
+    currentPage = idx
+    mask.classList.remove('flash')
+  }, 180)
+}
+
+// ============================================================
+// 监听子页面的跳转消息
+// ============================================================
+window.addEventListener('message', e => {
+  if (e.data && e.data.action === 'switchPage') {
+    switchPage(e.data.index)
+    if (e.data.index === 0) {
+      const frame = document.getElementById('frame-0')
+      frame.src = frame.src
+    }
+  }
+  // 帖子详情页请求隐藏/显示 TabBar
+  if (e.data && e.data.action === 'hideTabbar') {
+    document.querySelector('.tabbar').style.display = 'none'
+  }
+  if (e.data && e.data.action === 'showTabbar') {
+    document.querySelector('.tabbar').style.display = ''
+  }
+})
+
+// ============================================================
+// 键盘快捷键
+// ============================================================
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+    switchPage(Math.min(currentPage + 1, pages.length - 1))
+  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+    switchPage(Math.max(currentPage - 1, 0))
+  } else if (e.key >= '1' && e.key <= '4') {
+    switchPage(parseInt(e.key) - 1)
+  }
+})
+</script>
+</body>
+</html>

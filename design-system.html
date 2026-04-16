@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>喝了吗 · 设计规范</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #1a1a1a;
+      background-image: radial-gradient(circle, rgba(255,255,255,0.05) 1px, transparent 1px);
+      background-size: 20px 20px;
+      color: #fff;
+      font-family: "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+      padding: 48px;
+      min-height: 100vh;
+    }
+
+    /* 品牌头部 */
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 48px;
+    }
+    .brand-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #CCFF00, #00FFB2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+    }
+    .brand-name {
+      font-size: 24px;
+      font-weight: 900;
+      letter-spacing: 2px;
+    }
+
+    /* 网格布局 */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 24px;
+      max-width: 1400px;
+    }
+
+    /* 卡片 */
+    .card {
+      background: #2a2a2a;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px;
+      padding: 24px;
+      position: relative;
+    }
+    .card-title {
+      font-size: 11px;
+      color: rgba(255,255,255,0.4);
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+
+    /* 色卡 */
+    .color-swatch {
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+    .color-main {
+      height: 120px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 900;
+      position: relative;
+    }
+    .color-label {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .color-code {
+      position: absolute;
+      bottom: 16px;
+      right: 16px;
+      font-size: 13px;
+      font-weight: 700;
+      font-family: 'Courier New', monospace;
+    }
+    .color-tints {
+      display: flex;
+      height: 32px;
+    }
+    .color-tints div {
+      flex: 1;
+    }
+
+    /* 字体示例 */
+    .type-sample {
+      margin-bottom: 16px;
+    }
+    .type-display {
+      font-size: 72px;
+      line-height: 1;
+      margin-bottom: 8px;
+    }
+    .type-label {
+      font-size: 13px;
+      color: rgba(255,255,255,0.5);
+    }
+
+    /* 按钮 */
+    .btn-group {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .btn {
+      height: 44px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 800;
+      border: none;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: #CCFF00;
+      color: #0a0a0a;
+      box-shadow: 0 0 16px rgba(204,255,0,0.4);
+    }
+    .btn-secondary {
+      background: rgba(255,255,255,0.08);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+    .btn-outlined {
+      background: transparent;
+      color: #CCFF00;
+      border: 1px solid #CCFF00;
+    }
+
+    /* 进度条 */
+    .progress-bar {
+      height: 6px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 3px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 3px;
+    }
+
+    /* 输入框 */
+    .input {
+      width: 100%;
+      height: 44px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 999px;
+      padding: 0 16px;
+      color: #fff;
+      font-size: 14px;
+      outline: none;
+    }
+    .input::placeholder {
+      color: rgba(255,255,255,0.3);
+    }
+
+    /* 图标网格 */
+    .icon-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+    .icon-box {
+      aspect-ratio: 1;
+      background: rgba(255,255,255,0.05);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+    }
+
+    /* 间距示例 */
+    .spacing-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .spacing-box {
+      background: #CCFF00;
+      border-radius: 4px;
+    }
+    .spacing-label {
+      font-size: 12px;
+      color: rgba(255,255,255,0.5);
+      font-family: 'Courier New', monospace;
+    }
+
+    /* 圆角示例 */
+    .radius-row {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .radius-box {
+      width: 60px;
+      height: 60px;
+      background: linear-gradient(135deg, #CCFF00, #00FFB2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: #000;
+    }
+  </style>
+  <script>
+    // 页面展开脚本
+    window.addEventListener('load', () => {
+      document.documentElement.style.height = 'auto';
+      document.body.style.height = 'auto';
+      document.body.style.minHeight = document.body.scrollHeight + 'px';
+      
+      // 动态加载 Figma capture 脚本
+      const script = document.createElement('script');
+      script.src = 'https://www.figma.com/community/plugin/1159123024924461424/html.figma';
+      script.async = true;
+      document.head.appendChild(script);
+    });
+  </script>
+</head>
+<body>
+
+<!-- 品牌头部 -->
+<div class="brand">
+  <div class="brand-icon">🍻</div>
+  <div class="brand-name">喝了吗 · 设计规范</div>
+</div>
+
+<!-- 主网格 -->
+<div class="grid">
+
+  <!-- ========== 第一行：色彩 ========== -->
+  
+  <!-- Primary 主色 -->
+  <div class="card">
+    <div class="card-title">主色</div>
+    <div class="color-swatch">
+      <div class="color-main" style="background:#CCFF00;color:#000;">
+        <div class="color-label">主色</div>
+        <div class="color-code">#CCFF00</div>
+      </div>
+      <div class="color-tints">
+        <div style="background:#0a1400;"></div>
+        <div style="background:#1f2900;"></div>
+        <div style="background:#334200;"></div>
+        <div style="background:#4d6300;"></div>
+        <div style="background:#668400;"></div>
+        <div style="background:#80a500;"></div>
+        <div style="background:#99c600;"></div>
+        <div style="background:#b3e700;"></div>
+        <div style="background:#CCFF00;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Secondary 辅助色 -->
+  <div class="card">
+    <div class="card-title">辅助色</div>
+    <div class="color-swatch">
+      <div class="color-main" style="background:#FF5F1F;color:#fff;">
+        <div class="color-label">辅助色</div>
+        <div class="color-code">#FF5F1F</div>
+      </div>
+      <div class="color-tints">
+        <div style="background:#1a0a03;"></div>
+        <div style="background:#331406;"></div>
+        <div style="background:#4d1f09;"></div>
+        <div style="background:#66290c;"></div>
+        <div style="background:#80330f;"></div>
+        <div style="background:#993d12;"></div>
+        <div style="background:#b34715;"></div>
+        <div style="background:#cc5118;"></div>
+        <div style="background:#FF5F1F;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tertiary 第三色 -->
+  <div class="card">
+    <div class="card-title">强调色</div>
+    <div class="color-swatch">
+      <div class="color-main" style="background:#00F0FF;color:#000;">
+        <div class="color-label">强调色</div>
+        <div class="color-code">#00F0FF</div>
+      </div>
+      <div class="color-tints">
+        <div style="background:#001a1a;"></div>
+        <div style="background:#003333;"></div>
+        <div style="background:#004d4d;"></div>
+        <div style="background:#006666;"></div>
+        <div style="background:#008080;"></div>
+        <div style="background:#009999;"></div>
+        <div style="background:#00b3b3;"></div>
+        <div style="background:#00cccc;"></div>
+        <div style="background:#00F0FF;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Neutral 中性色 -->
+  <div class="card">
+    <div class="card-title">中性色</div>
+    <div class="color-swatch">
+      <div class="color-main" style="background:#05080F;color:#fff;">
+        <div class="color-label">中性色</div>
+        <div class="color-code">#05080F</div>
+      </div>
+      <div class="color-tints">
+        <div style="background:#05080F;"></div>
+        <div style="background:#1a1d24;"></div>
+        <div style="background:#2f3239;"></div>
+        <div style="background:#44474e;"></div>
+        <div style="background:#595c63;"></div>
+        <div style="background:#6e7178;"></div>
+        <div style="background:#83868d;"></div>
+        <div style="background:#989ba2;"></div>
+        <div style="background:#adb0b7;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 第二行：字体 ========== -->
+
+  <!-- Headline -->
+  <div class="card">
+    <div class="card-title">标题字体</div>
+    <div class="type-sample">
+      <div class="type-display" style="font-weight:900;">标题</div>
+      <div class="type-label">苹方-黑体 · 900</div>
+    </div>
+  </div>
+
+  <!-- Body -->
+  <div class="card">
+    <div class="card-title">正文字体</div>
+    <div class="type-sample">
+      <div class="type-display" style="font-weight:500;">正文</div>
+      <div class="type-label">苹方-常规 · 500</div>
+    </div>
+  </div>
+
+  <!-- Label -->
+  <div class="card">
+    <div class="card-title">标签字体</div>
+    <div class="type-sample">
+      <div class="type-display" style="font-weight:600;">标签</div>
+      <div class="type-label">苹方-中黑 · 600</div>
+    </div>
+  </div>
+
+  <!-- 间距 Spacing -->
+  <div class="card">
+    <div class="card-title">间距规范</div>
+    <div class="spacing-row">
+      <div class="spacing-box" style="width:4px;height:24px;"></div>
+      <div class="spacing-label">4px</div>
+    </div>
+    <div class="spacing-row">
+      <div class="spacing-box" style="width:8px;height:24px;"></div>
+      <div class="spacing-label">8px</div>
+    </div>
+    <div class="spacing-row">
+      <div class="spacing-box" style="width:16px;height:24px;"></div>
+      <div class="spacing-label">16px</div>
+    </div>
+    <div class="spacing-row">
+      <div class="spacing-box" style="width:24px;height:24px;"></div>
+      <div class="spacing-label">24px</div>
+    </div>
+    <div class="spacing-row">
+      <div class="spacing-box" style="width:32px;height:24px;"></div>
+      <div class="spacing-label">32px</div>
+    </div>
+  </div>
+
+  <!-- ========== 第三行：按钮 ========== -->
+
+  <!-- 按钮状态 -->
+  <div class="card" style="grid-column: span 2;">
+    <div class="card-title">按钮样式</div>
+    <div class="btn-group">
+      <button class="btn btn-primary">主要按钮</button>
+      <button class="btn btn-secondary">次要按钮</button>
+      <button class="btn btn-outlined">描边按钮</button>
+    </div>
+  </div>
+
+  <!-- 进度条 -->
+  <div class="card">
+    <div class="card-title">进度条</div>
+    <div class="progress-bar">
+      <div class="progress-fill" style="width:75%;background:linear-gradient(90deg,#CCFF00,#00FFB2);"></div>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill" style="width:50%;background:linear-gradient(90deg,#FF5F1F,#FFD600);"></div>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill" style="width:90%;background:linear-gradient(90deg,#00F0FF,#7B2FFF);"></div>
+    </div>
+  </div>
+
+  <!-- 输入框 -->
+  <div class="card">
+    <div class="card-title">输入框</div>
+    <input class="input" placeholder="🔍 搜索" />
+  </div>
+
+  <!-- ========== 第四行：图标 ========== -->
+
+  <!-- 主图标 -->
+  <div class="card">
+    <div class="card-title">图标</div>
+    <div class="icon-grid">
+      <div class="icon-box" style="background:rgba(204,255,0,0.15);">🏠</div>
+      <div class="icon-box" style="background:rgba(204,255,0,0.15);">🔍</div>
+      <div class="icon-box" style="background:rgba(204,255,0,0.15);">👤</div>
+      <div class="icon-box" style="background:rgba(204,255,0,0.15);">✏️</div>
+    </div>
+  </div>
+
+  <!-- 操作图标 -->
+  <div class="card">
+    <div class="card-title">操作按钮</div>
+    <div style="display:flex;gap:12px;justify-content:center;">
+      <div style="width:48px;height:48px;background:#CCFF00;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;">✏️</div>
+      <div style="width:48px;height:48px;background:#FF5F1F;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;">🚲</div>
+      <div style="width:48px;height:48px;background:#00F0FF;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;">📞</div>
+      <div style="width:48px;height:48px;background:#FF69B4;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;">🗑️</div>
+    </div>
+  </div>
+
+  <!-- 圆角 -->
+  <div class="card">
+    <div class="card-title">圆角规范</div>
+    <div class="radius-row">
+      <div class="radius-box" style="border-radius:8px;">8px</div>
+      <div class="radius-box" style="border-radius:16px;">16px</div>
+      <div class="radius-box" style="border-radius:24px;">24px</div>
+    </div>
+  </div>
+
+  <!-- 导航图标 -->
+  <div class="card">
+    <div class="card-title">底部导航</div>
+    <div style="display:flex;justify-content:space-around;align-items:center;padding:12px 0;">
+      <div style="text-align:center;">
+        <div style="font-size:24px;margin-bottom:4px;">🍸</div>
+        <div style="font-size:10px;color:rgba(255,255,255,0.4);">首页</div>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-size:24px;margin-bottom:4px;">🧭</div>
+        <div style="font-size:10px;color:rgba(255,255,255,0.4);">探索</div>
+      </div>
+      <div style="text-align:center;">
+        <div style="width:48px;height:48px;background:#CCFF00;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;margin:0 auto 4px;box-shadow:0 0 16px rgba(204,255,0,0.4);">🥂</div>
+        <div style="font-size:10px;color:#CCFF00;font-weight:700;">发布</div>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-size:24px;margin-bottom:4px;">🔔</div>
+        <div style="font-size:10px;color:rgba(255,255,255,0.4);">消息</div>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-size:24px;margin-bottom:4px;">⚗️</div>
+        <div style="font-size:10px;color:rgba(255,255,255,0.4);">我的</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>

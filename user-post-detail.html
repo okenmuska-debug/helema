@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>帖子详情</title>
+  <style>
+    ::-webkit-scrollbar { display: none; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      background: linear-gradient(180deg, #03001B 27%, #030066 100%);
+      color: #fff;
+      font-family: "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+      max-width: 430px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+    }
+    #scroll-content {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 80px;
+    }
+    .glass {
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 16px;
+    }
+    #bottom-bar {
+      flex-shrink: 0;
+      background: rgba(3,0,27,0.95);
+      backdrop-filter: blur(20px);
+      border-top: 1px solid rgba(255,255,255,0.08);
+      padding: 10px 16px 24px;
+      display: flex; gap: 10px; align-items: center;
+    }
+    .comment-input {
+      flex: 1; height: 40px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 999px;
+      padding: 0 14px;
+      color: #fff; font-size: 13px; outline: none;
+      font-family: inherit;
+    }
+    .comment-input::placeholder { color: rgba(255,255,255,0.3); }
+  </style>
+</head>
+<body>
+<div id="scroll-content">
+
+  <!-- 顶部导航 -->
+  <div style="
+    position:sticky;top:0;z-index:50;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:12px 16px;
+    background:rgba(3,0,27,0.9);
+    backdrop-filter:blur(12px);
+    border-bottom:1px solid rgba(255,255,255,0.07);
+  ">
+    <button onclick="history.back()" style="
+      width:36px;height:36px;border-radius:50%;
+      background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);
+      display:flex;align-items:center;justify-content:center;
+      cursor:pointer;font-size:16px;color:#fff;
+    ">←</button>
+    <span style="font-size:15px;font-weight:700;">帖子详情</span>
+    <div style="width:36px;"></div>
+  </div>
+
+  <!-- 内容区（JS 动态填充） -->
+  <div id="post-content" style="padding:16px;"></div>
+
+</div>
+
+<!-- 底部评论栏 -->
+<div id="bottom-bar">
+  <input class="comment-input" placeholder="说点什么..." id="comment-input" />
+  <button onclick="submitComment()" style="
+    width:40px;height:40px;border-radius:50%;
+    background:#CCFF00;border:none;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    font-size:18px;flex-shrink:0;
+    box-shadow:0 0 12px rgba(204,255,0,0.4);
+  ">↑</button>
+  <button id="like-btn" onclick="toggleLike()" style="
+    width:40px;height:40px;border-radius:50%;
+    background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);
+    cursor:pointer;font-size:18px;flex-shrink:0;
+  ">🤍</button>
+</div>
+
+<script>
+const post = JSON.parse(sessionStorage.getItem('userPostDetail') || 'null')
+
+// 隐藏父页面 TabBar，固定输入栏在底部
+window.parent.postMessage({ action: 'hideTabbar' }, '*')
+window.addEventListener('pagehide', () => {
+  window.parent.postMessage({ action: 'showTabbar' }, '*')
+})
+
+if (!post) {
+  document.getElementById('post-content').innerHTML = `
+    <div style="text-align:center;padding:60px 0;color:rgba(255,255,255,0.3);">
+      <div style="font-size:40px;margin-bottom:12px;">📭</div>
+      <div>帖子不存在</div>
+    </div>`
+} else {
+  document.title = (post.title || '帖子详情') + ' · 喝了吗'
+  renderPost(post)
+}
+
+function renderPost(post) {
+  const container = document.getElementById('post-content')
+
+  // 封面图（支持多图）
+  const images = post.media && post.media.length > 0 ? post.media : null
+  let coverHtml = ''
+  if (images) {
+    coverHtml = `
+      <div id="cover-wrap" style="position:relative;border-radius:16px;overflow:hidden;margin-bottom:16px;">
+        <img id="cover-img" src="${images[0]}"
+          style="width:100%;max-height:320px;object-fit:cover;display:block;cursor:${images.length>1?'pointer':'default'};" />
+        ${images.length > 1 ? `
+          <div id="img-counter" style="
+            position:absolute;top:10px;right:10px;
+            background:rgba(0,0,0,0.55);backdrop-filter:blur(6px);
+            border-radius:999px;padding:3px 10px;
+            font-size:11px;font-weight:700;color:#fff;
+          ">1 / ${images.length}</div>
+          <div id="img-dots" style="
+            position:absolute;bottom:10px;left:50%;transform:translateX(-50%);
+            display:flex;gap:5px;
+          ">${images.map((_,i)=>`<div style="width:${i===0?'18px':'6px'};height:6px;border-radius:3px;background:${i===0?'#CCFF00':'rgba(255,255,255,0.35)'};transition:all .2s;${i===0?'box-shadow:0 0 6px #CCFF00;':''}"></div>`).join('')}</div>
+        ` : ''}
+      </div>`
+  }
+
+  // tags
+  const tagsHtml = (post.tags || []).map(t =>
+    `<span style="background:rgba(204,255,0,0.1);border:1px solid rgba(204,255,0,0.25);border-radius:999px;padding:4px 12px;font-size:11px;font-weight:700;color:#CCFF00;">${t.type==='bar'?'📍':'🏷️'} ${t.value}</span>`
+  ).join('')
+
+  container.innerHTML = `
+    ${coverHtml}
+
+    <!-- 作者信息 -->
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
+      <img src="${post.author?.avatar || 'avatars/avatar-33.svg'}"
+        style="width:44px;height:44px;border-radius:50%;border:2px solid rgba(204,255,0,0.3);" />
+      <div style="flex:1;">
+        <div style="font-size:14px;font-weight:700;">${post.author?.name || '用户'}</div>
+        <div style="font-size:11px;color:rgba(255,255,255,0.35);margin-top:2px;">${post.time || '刚刚'}
+          ${post.location ? ` · 📍 ${post.location}` : ''}
+        </div>
+      </div>
+      <button style="
+        background:rgba(204,255,0,0.1);border:1px solid rgba(204,255,0,0.3);
+        border-radius:999px;padding:6px 16px;
+        font-size:12px;font-weight:700;color:#CCFF00;cursor:pointer;
+      ">+ 关注</button>
+    </div>
+
+    <!-- 标题 -->
+    ${post.title ? `<h2 style="font-size:20px;font-weight:900;margin:0 0 12px;line-height:1.3;">${post.title}</h2>` : ''}
+
+    <!-- 正文 -->
+    <p style="font-size:14px;color:rgba(255,255,255,0.8);line-height:1.8;margin:0 0 16px;white-space:pre-wrap;">${post.content || ''}</p>
+
+    <!-- Tags -->
+    ${tagsHtml ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;">${tagsHtml}</div>` : ''}
+
+    <!-- 互动数据 -->
+    <div style="
+      display:flex;gap:20px;padding:14px 0;
+      border-top:1px solid rgba(255,255,255,0.07);
+      border-bottom:1px solid rgba(255,255,255,0.07);
+      margin-bottom:20px;
+    ">
+      <div style="display:flex;align-items:center;gap:6px;cursor:pointer;" onclick="toggleLike()">
+        <span id="like-icon-main" style="font-size:18px;">🤍</span>
+        <span id="like-count" style="font-size:13px;color:rgba(255,255,255,0.5);">${post.likes || 0}</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span style="font-size:18px;">💬</span>
+        <span style="font-size:13px;color:rgba(255,255,255,0.5);" id="comment-count">${post.comments || 0}</span>
+      </div>
+    </div>
+
+    <!-- 评论区 -->
+    <div id="comments-section">
+      <div style="font-size:14px;font-weight:700;margin-bottom:14px;">评论 <span style="color:rgba(255,255,255,0.35);font-weight:400;" id="comment-num">${post.comments || 0}</span></div>
+      <div id="comments-list">
+        <div style="text-align:center;padding:24px 0;color:rgba(255,255,255,0.25);font-size:13px;">还没有评论，来说第一句话吧 👇</div>
+      </div>
+    </div>
+  `
+
+  // 多图切换
+  if (images && images.length > 1) {
+    let cur = 0
+    document.getElementById('cover-img').onclick = () => {
+      cur = (cur + 1) % images.length
+      document.getElementById('cover-img').src = images[cur]
+      document.getElementById('img-counter').textContent = `${cur+1} / ${images.length}`
+      document.querySelectorAll('#img-dots div').forEach((d, i) => {
+        d.style.width = i === cur ? '18px' : '6px'
+        d.style.background = i === cur ? '#CCFF00' : 'rgba(255,255,255,0.35)'
+        d.style.boxShadow = i === cur ? '0 0 6px #CCFF00' : ''
+      })
+    }
+  }
+}
+
+// 点赞
+let liked = false
+function toggleLike() {
+  liked = !liked
+  const icon = document.getElementById('like-icon-main')
+  const btnIcon = document.getElementById('like-btn')
+  const count = document.getElementById('like-count')
+  const base = post ? (post.likes || 0) : 0
+  if (liked) {
+    icon.textContent = '❤️'
+    btnIcon.textContent = '❤️'
+    count.textContent = base + 1
+    count.style.color = '#FF5C00'
+    // 存入点赞列表
+    const likes = JSON.parse(localStorage.getItem('userLikes') || '[]')
+    if (!likes.find(p => p.id === post.id)) {
+      likes.unshift({ ...post, likes: base + 1 })
+      localStorage.setItem('userLikes', JSON.stringify(likes.slice(0, 50)))
+    }
+  } else {
+    icon.textContent = '🤍'
+    btnIcon.textContent = '🤍'
+    count.textContent = base
+    count.style.color = 'rgba(255,255,255,0.5)'
+    // 从点赞列表移除
+    const likes = JSON.parse(localStorage.getItem('userLikes') || '[]')
+    const idx = likes.findIndex(p => p.id === post.id)
+    if (idx >= 0) { likes.splice(idx, 1); localStorage.setItem('userLikes', JSON.stringify(likes)) }
+  }
+}
+
+// 发评论
+const userComments = []
+function submitComment() {
+  const input = document.getElementById('comment-input')
+  const text = input.value.trim()
+  if (!text) return
+  input.value = ''
+
+  userComments.unshift({ text, time: '刚刚' })
+  const list = document.getElementById('comments-list')
+  const avatar = localStorage.getItem('userAvatar') || 'avatars/avatar-33.svg'
+
+  list.innerHTML = userComments.map(c => `
+    <div style="display:flex;gap:10px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,0.06);">
+      <img src="${avatar}" style="width:36px;height:36px;border-radius:50%;flex-shrink:0;" />
+      <div style="flex:1;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+          <span style="font-size:13px;font-weight:700;">我</span>
+          <span style="font-size:11px;color:rgba(255,255,255,0.3);">${c.time}</span>
+        </div>
+        <div style="font-size:13px;color:rgba(255,255,255,0.75);line-height:1.6;">${c.text}</div>
+      </div>
+    </div>
+  `).join('') + (userComments.length === 0 ? '<div style="text-align:center;padding:24px 0;color:rgba(255,255,255,0.25);font-size:13px;">还没有评论，来说第一句话吧 👇</div>' : '')
+
+  const num = (post?.comments || 0) + userComments.length
+  document.getElementById('comment-num').textContent = num
+  document.getElementById('comment-count').textContent = num
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>喝了吗 · 我的</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="db.js"></script>
+  <style>
+    ::-webkit-scrollbar { display: none; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      background: linear-gradient(180deg, #03001B 27%, #030066 100%);
+      min-height: 100vh;
+      color: #fff;
+      font-family: "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+      max-width: 430px;
+      margin: 0 auto;
+      overflow-x: hidden;
+    }
+
+    /* 毛玻璃 */
+    .glass {
+      background: rgba(255,255,255,0.05);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 16px;
+    }
+
+    /* 渐变描边头像环 */
+    .avatar-ring {
+      padding: 3px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #CCFF00, #7B2FFF, #FF5C00);
+    }
+
+    /* 等级徽章 */
+    .level-badge {
+      background: linear-gradient(135deg, #FFD600, #FF5C00);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #111;
+      box-shadow: 0 0 12px rgba(255,214,0,0.4);
+    }
+
+    /* 数据卡 */
+    .stat-card {
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+      overflow: hidden;
+      flex: 1;
+    }
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: -20px; left: 50%;
+      transform: translateX(-50%);
+      width: 60px; height: 60px;
+      border-radius: 50%;
+      filter: blur(18px);
+      opacity: 0;
+    }
+
+    /* 日历格子 */
+    .cal-cell {
+      aspect-ratio: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-radius: 10px;
+      cursor: pointer;
+      position: relative;
+      transition: background .15s, transform .15s;
+      user-select: none;
+    }
+    .cal-cell:active { transform: scale(0.88); }
+    .cal-cell.has-record:hover {
+      background: rgba(255,255,255,0.06);
+    }
+    .cal-cell.selected {
+      background: rgba(204,255,0,0.12) !important;
+      border: 1px solid rgba(204,255,0,0.4);
+    }
+    .cal-cell.today {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+
+    /* 酒杯光晕标记 */
+    .drink-mark {
+      font-size: 14px;
+      line-height: 1;
+      filter: drop-shadow(0 0 4px currentColor);
+      position: relative;
+      z-index: 1;
+    }
+    .drink-mark.tipsy  { filter: drop-shadow(0 0 5px #CCFF00); }
+    .drink-mark.drunk  { filter: drop-shadow(0 0 5px #FF5C00); }
+    .drink-mark.sober  { filter: drop-shadow(0 0 5px #00FFB2); }
+
+    /* 日期数字 */
+    .day-num {
+      font-size: 11px;
+      font-weight: 600;
+      color: rgba(255,255,255,0.55);
+      line-height: 1;
+    }
+    .cal-cell.selected .day-num { color: #CCFF00; font-weight: 800; }
+    .cal-cell.today .day-num    { color: #fff; }
+
+    /* 记录详情卡片 */
+    #detail-card {
+      transition: all .3s cubic-bezier(.34,1.56,.64,1);
+      transform-origin: top center;
+    }
+    #detail-card.hidden {
+      opacity: 0;
+      transform: scaleY(0.85) translateY(-8px);
+      pointer-events: none;
+    }
+    #detail-card.visible {
+      opacity: 1;
+      transform: scaleY(1) translateY(0);
+    }
+
+    /* 等级进度条 */
+    .level-bar-bg {
+      height: 5px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .level-bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      background: linear-gradient(90deg, #CCFF00, #00FFB2);
+      box-shadow: 0 0 8px rgba(204,255,0,0.5);
+      transition: width 1s cubic-bezier(.34,1.56,.64,1);
+    }
+
+    /* 成就徽章 */
+    .achievement {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .achievement-icon {
+      width: 44px; height: 44px;
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+      position: relative;
+    }
+    .achievement-icon.locked {
+      filter: grayscale(1);
+      opacity: 0.35;
+    }
+
+    /* 月报卡片 */
+    .report-card {
+      background: linear-gradient(135deg, #0a0030 0%, #1a0050 50%, #000d30 100%);
+      border: 1px solid rgba(204,255,0,0.2);
+      border-radius: 24px;
+      overflow: hidden;
+      position: relative;
+    }
+    .report-card::before {
+      content: '';
+      position: absolute;
+      top: -40px; right: -40px;
+      width: 140px; height: 140px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(204,255,0,0.12) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    /* 分享按钮 */
+    .share-btn {
+      background: #CCFF00;
+      border: none;
+      border-radius: 16px;
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #111;
+      cursor: pointer;
+      box-shadow: 0 0 18px rgba(204,255,0,0.45);
+      transition: transform .15s, box-shadow .15s;
+      white-space: nowrap;
+      position: relative;
+      overflow: hidden;
+    }
+    .share-btn:active { transform: scale(0.93); }
+    .share-btn::before {
+      content: '';
+      position: absolute;
+      top: 0; left: -60%;
+      width: 40%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+      animation: shimmer 2.5s ease-in-out infinite;
+    }
+    @keyframes shimmer { 0%{left:-60%} 100%{left:160%} }
+
+    /* 入场动画 */
+    @keyframes fadeUp {
+      from { opacity:0; transform:translateY(18px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+    .fu  { animation: fadeUp .4s ease both; }
+    .fu2 { animation: fadeUp .4s .08s ease both; }
+    .fu3 { animation: fadeUp .4s .16s ease both; }
+    .fu4 { animation: fadeUp .4s .24s ease both; }
+    .fu5 { animation: fadeUp .4s .32s ease both; }
+
+    /* 脉冲 */
+    @keyframes pulse-glow {
+      0%,100% { box-shadow: 0 0 8px rgba(204,255,0,0.4); }
+      50%      { box-shadow: 0 0 20px rgba(204,255,0,0.8); }
+    }
+
+    /* 海报弹窗 */
+    #poster-modal {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.85);
+      backdrop-filter: blur(12px);
+      z-index: 999;
+      display: flex; align-items: center; justify-content: center;
+      padding: 20px;
+      opacity: 0; pointer-events: none;
+      transition: opacity .3s;
+    }
+    #poster-modal.show { opacity: 1; pointer-events: all; }
+    .poster-box {
+      width: 100%;
+      border-radius: 24px;
+      overflow: hidden;
+      transform: scale(0.85);
+      transition: transform .35s cubic-bezier(.34,1.56,.64,1);
+    }
+    #poster-modal.show .poster-box { transform: scale(1); }
+  </style>
+  <script src="https://mcp.figma.com/mcp/html-to-design/capture.js" async></script>
+  <script>
+    window.addEventListener('load', () => {
+      document.documentElement.style.height = 'auto';
+      document.body.style.height = 'auto';
+      document.body.style.minHeight = document.body.scrollHeight + 'px';
+    });
+  </script>
+</head>
+<body style="padding-bottom: 40px;">
+
+<!-- ============================================================
+     顶部导航
+     ============================================================ -->
+<div style="
+  display:flex; align-items:center; justify-content:space-between;
+  padding: 16px 16px 16px;
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,rgba(3,0,27,0.95) 0%,transparent 100%);
+  backdrop-filter:blur(8px);
+">
+  <button onclick="window.parent.postMessage({action:'switchPage',index:0},'*')" style="
+    width:38px;height:38px;border-radius:50%;
+    background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;font-size:18px;color:#fff;
+  ">←</button>
+  <div style="font-size:17px;font-weight:800;letter-spacing:2px;">我的</div>
+  <button style="
+    width:38px;height:38px;border-radius:50%;
+    background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;font-size:18px;
+  ">⚙️</button>
+</div>
+
+<!-- ============================================================
+     1. 用户信息区
+     ============================================================ -->
+<div class="fu" style="padding:0 16px 24px;">
+  <div class="glass" style="padding:20px;">
+
+    <!-- 头像 + 基本信息 -->
+    <div style="display:flex;align-items:flex-start;gap:14px;margin-bottom:16px;">
+      <!-- 渐变描边头像 -->
+      <div class="avatar-ring" style="flex-shrink:0;cursor:pointer;position:relative;" onclick="document.getElementById('avatar-input').click()">
+        <div style="
+          width:68px;height:68px;border-radius:50%;
+          background:#0a0030;
+          overflow:hidden;
+          border:2px solid #0a0030;
+        ">
+          <img id="user-avatar" src="avatars/avatar-33.svg"
+            style="width:100%;height:100%;object-fit:cover;display:block;" />
+        </div>
+        <!-- 相机图标遮罩 -->
+        <div style="
+          position:absolute;bottom:0;right:0;
+          width:22px;height:22px;border-radius:50%;
+          background:#CCFF00;
+          display:flex;align-items:center;justify-content:center;
+          font-size:12px;
+          border:2px solid #03001B;
+        ">📷</div>
+      </div>
+      <!-- 隐藏的文件输入 -->
+      <input type="file" id="avatar-input" accept="image/*" style="display:none;" onchange="uploadAvatar(this)" />
+
+      <!-- 信息 -->
+      <div style="flex:1;min-width:0;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;flex-wrap:wrap;">
+          <span style="font-size:20px;font-weight:900;">深夜调酒师</span>
+          <div class="level-badge">🥃 铂金酒鬼</div>
+        </div>
+        <div style="font-size:12px;color:rgba(255,255,255,0.45);margin-bottom:8px;">
+          ID: helem_2077 · 加入 312 天
+        </div>
+        <!-- 等级进度条 -->
+        <div style="margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:10px;color:rgba(255,255,255,0.35);">距钻石酒鬼</span>
+          <span style="font-size:10px;color:#CCFF00;font-weight:700;">3820 / 5000 XP</span>
+        </div>
+        <div class="level-bar-bg">
+          <div class="level-bar-fill" id="xp-bar" style="width:0%;"></div>
+        </div>
+      </div>
+
+      <!-- 编辑 -->
+      <button style="
+        width:32px;height:32px;border-radius:50%;
+        background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);
+        display:flex;align-items:center;justify-content:center;
+        cursor:pointer;font-size:14px;flex-shrink:0;
+      ">✏️</button>
+    </div>
+
+    <!-- 关注/粉丝/积分 -->
+    <div style="
+      display:flex;justify-content:space-around;
+      border-top:1px solid rgba(255,255,255,0.07);
+      padding-top:14px;margin-bottom:16px;
+    ">
+      <div style="text-align:center;">
+        <div style="font-size:20px;font-weight:900;color:#fff;">128</div>
+        <div style="font-size:11px;color:rgba(255,255,255,0.45);margin-top:2px;">关注</div>
+      </div>
+      <div style="width:1px;background:rgba(255,255,255,0.08);"></div>
+      <div style="text-align:center;">
+        <div style="font-size:20px;font-weight:900;color:#fff;">2,341</div>
+        <div style="font-size:11px;color:rgba(255,255,255,0.45);margin-top:2px;">粉丝</div>
+      </div>
+      <div style="width:1px;background:rgba(255,255,255,0.08);"></div>
+      <div style="text-align:center;">
+        <div style="font-size:20px;font-weight:900;color:#CCFF00;text-shadow:0 0 10px rgba(204,255,0,0.5);">3,820</div>
+        <div style="font-size:11px;color:rgba(255,255,255,0.45);margin-top:2px;">积分</div>
+      </div>
+    </div>
+
+    <!-- 核心数据看板 -->
+    <div style="display:flex;gap:10px;">
+      <!-- 本月微醺 -->
+      <div class="stat-card" style="background:rgba(204,255,0,0.07);border:1px solid rgba(204,255,0,0.15);">
+        <span style="font-size:24px;margin-bottom:4px;position:relative;">🍸</span>
+        <span style="font-size:26px;font-weight:900;color:#CCFF00;line-height:1;position:relative;text-shadow:0 0 12px rgba(204,255,0,0.5);">12</span>
+        <span style="font-size:10px;color:rgba(255,255,255,0.45);margin-top:3px;">本月微醺</span>
+        <div style="position:absolute;bottom:0;left:0;right:0;height:2px;background:#CCFF00;opacity:0.4;border-radius:0 0 16px 16px;"></div>
+      </div>
+      <!-- 新朋友 -->
+      <div class="stat-card" style="background:rgba(0,255,178,0.07);border:1px solid rgba(0,255,178,0.15);">
+        <span style="font-size:24px;margin-bottom:4px;position:relative;">👥</span>
+        <span style="font-size:26px;font-weight:900;color:#00FFB2;line-height:1;position:relative;text-shadow:0 0 12px rgba(0,255,178,0.5);">8</span>
+        <span style="font-size:10px;color:rgba(255,255,255,0.45);margin-top:3px;">认识新朋友</span>
+        <div style="position:absolute;bottom:0;left:0;right:0;height:2px;background:#00FFB2;opacity:0.4;border-radius:0 0 16px 16px;"></div>
+      </div>
+      <!-- 探索酒吧 -->
+      <div class="stat-card" style="background:rgba(255,92,0,0.07);border:1px solid rgba(255,92,0,0.15);">
+        <span style="font-size:24px;margin-bottom:4px;position:relative;">🏮</span>
+        <span style="font-size:26px;font-weight:900;color:#FF5C00;line-height:1;position:relative;text-shadow:0 0 12px rgba(255,92,0,0.5);">5</span>
+        <span style="font-size:10px;color:rgba(255,255,255,0.45);margin-top:3px;">探索酒吧</span>
+        <div style="position:absolute;bottom:0;left:0;right:0;height:2px;background:#FF5C00;opacity:0.4;border-radius:0 0 16px 16px;"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ============================================================
+     2. 我的动态
+     ============================================================ -->
+<div class="fu2" style="padding:0 16px 24px;">
+  <div class="glass" style="padding:16px;">
+
+    <!-- 标题行 -->
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="font-size:16px;">📝</span>
+        <span style="font-size:16px;font-weight:800;">我的动态</span>
+      </div>
+      <!-- Tab 切换 -->
+      <div style="
+        display:flex;
+        background:rgba(255,255,255,0.06);
+        border:1px solid rgba(255,255,255,0.1);
+        border-radius:999px;
+        overflow:hidden;
+      ">
+        <button id="tab-my-posts" onclick="switchMyTab('posts')" style="
+          padding:5px 14px;font-size:12px;font-weight:700;
+          background:#CCFF00;color:#111;border:none;cursor:pointer;
+          border-radius:999px;
+        ">发布</button>
+        <button id="tab-my-likes" onclick="switchMyTab('likes')" style="
+          padding:5px 14px;font-size:12px;font-weight:600;
+          background:transparent;color:rgba(255,255,255,0.4);border:none;cursor:pointer;
+        ">点赞</button>
+      </div>
+    </div>
+
+    <!-- 帖子列表 -->
+    <div id="my-posts-list"></div>
+    <div id="my-likes-list" style="display:none;"></div>
+
+  </div>
+</div>
+
+<!-- ============================================================
+     3. 微醺日历
+     ============================================================ -->
+<div class="fu2" style="padding:0 16px 24px;">
+
+  <!-- 标题行 -->
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span style="font-size:16px;">🗓</span>
+      <span style="font-size:16px;font-weight:800;">微醺日历</span>
+    </div>
+    <!-- 图例 -->
+    <div style="display:flex;gap:10px;align-items:center;">
+      <div style="display:flex;align-items:center;gap:3px;">
+        <span style="font-size:12px;filter:drop-shadow(0 0 4px #CCFF00);">🍸</span>
+        <span style="font-size:10px;color:rgba(255,255,255,0.4);">微醺</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:3px;">
+        <span style="font-size:12px;filter:drop-shadow(0 0 4px #FF5C00);">🍺</span>
+        <span style="font-size:10px;color:rgba(255,255,255,0.4);">大醉</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:3px;">
+        <span style="font-size:12px;filter:drop-shadow(0 0 4px #00FFB2);">🥤</span>
+        <span style="font-size:10px;color:rgba(255,255,255,0.4);">清醒</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="glass" style="padding:16px;">
+
+    <!-- 月份导航 -->
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+      <button onclick="prevMonth()" style="
+        width:32px;height:32px;border-radius:50%;
+        background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.1);
+        color:#fff;font-size:16px;cursor:pointer;
+        display:flex;align-items:center;justify-content:center;
+      ">‹</button>
+      <div style="text-align:center;">
+        <div style="font-size:16px;font-weight:800;" id="month-label">2026年 3月</div>
+        <div style="font-size:11px;color:rgba(255,255,255,0.35);margin-top:2px;" id="month-sub">本月已微醺 12 次</div>
+      </div>
+      <button onclick="nextMonth()" style="
+        width:32px;height:32px;border-radius:50%;
+        background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.1);
+        color:#fff;font-size:16px;cursor:pointer;
+        display:flex;align-items:center;justify-content:center;
+      ">›</button>
+    </div>
+
+    <!-- 星期标题 -->
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);margin-bottom:6px;">
+      <div style="text-align:center;font-size:11px;color:rgba(255,255,255,0.35);padding:4px 0;">一</div>
+      <div style="text-align:center;font-size:11px;color:rgba(255,255,255,0.35);padding:4px 0;">二</div>
+      <div style="text-align:center;font-size:11px;color:rgba(255,255,255,0.35);padding:4px 0;">三</div>
+      <div style="text-align:center;font-size:11px;color:rgba(255,255,255,0.35);padding:4px 0;">四</div>
+      <div style="text-align:center;font-size:11px;color:rgba(255,255,255,0.35);padding:4px 0;">五</div>
+      <div style="text-align:center;font-size:11px;color:rgba(255,255,255,0.35);padding:4px 0;">六</div>
+      <div style="text-align:center;font-size:11px;color:rgba(255,255,255,0.35);padding:4px 0;">日</div>
+    </div>
+
+    <!-- 日期格子 -->
+    <div id="cal-grid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;"></div>
+
+  </div>
+
+  <!-- 记录详情卡片 -->
+  <div id="detail-card" class="hidden" style="margin-top:12px;">
+    <div style="
+      background:linear-gradient(135deg,rgba(10,0,48,0.95),rgba(20,0,60,0.95));
+      border-radius:18px;overflow:hidden;
+      border:1px solid rgba(204,255,0,0.2);
+    ">
+      <!-- 顶部彩色条 -->
+      <div id="detail-bar" style="height:3px;background:linear-gradient(90deg,#CCFF00,#00FFB2);"></div>
+      <div style="padding:16px;">
+        <!-- 日期 + 状态 -->
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+          <div>
+            <div style="font-size:11px;color:rgba(255,255,255,0.35);letter-spacing:1px;" id="detail-date">2026年3月21日</div>
+            <div style="font-size:16px;font-weight:800;margin-top:2px;" id="detail-title">微醺之夜</div>
+          </div>
+          <div id="detail-level-tag" style="
+            border-radius:999px;padding:4px 12px;
+            border:1px solid rgba(204,255,0,0.4);
+            background:rgba(204,255,0,0.1);
+            font-size:12px;font-weight:700;color:#CCFF00;
+          ">🍸 微醺</div>
+        </div>
+
+        <!-- 地点 -->
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+          <span style="font-size:14px;">📍</span>
+          <span style="font-size:13px;color:rgba(255,255,255,0.7);" id="detail-venue">NEON 霓虹酒馆</span>
+        </div>
+
+        <!-- 喝了什么 -->
+        <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:8px;">
+          <span style="font-size:14px;flex-shrink:0;">🍹</span>
+          <div style="display:flex;flex-wrap:wrap;gap:5px;" id="detail-drinks"></div>
+        </div>
+
+        <!-- 朋友 -->
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+          <span style="font-size:14px;">👥</span>
+          <div style="display:flex;align-items:center;gap:-4px;" id="detail-friends"></div>
+          <span style="font-size:12px;color:rgba(255,255,255,0.5);" id="detail-friends-text">与 3 位朋友</span>
+        </div>
+
+        <!-- 日记 -->
+        <div style="
+          background:rgba(255,255,255,0.03);
+          border-left:2px solid rgba(204,255,0,0.4);
+          border-radius:0 8px 8px 0;
+          padding:10px 12px;
+        ">
+          <div style="font-size:11px;color:rgba(255,255,255,0.3);margin-bottom:4px;letter-spacing:1px;">📝 当晚日记</div>
+          <p style="font-size:13px;color:rgba(255,255,255,0.7);line-height:1.7;margin:0;" id="detail-note"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ============================================================
+     3. 成就徽章
+     ============================================================ -->
+<div class="fu3" style="padding:0 16px 24px;">
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+    <span style="font-size:16px;">🏆</span>
+    <span style="font-size:16px;font-weight:800;">成就徽章</span>
+    <span style="
+      background:rgba(204,255,0,0.12);border:1px solid rgba(204,255,0,0.3);
+      border-radius:999px;padding:2px 8px;font-size:11px;color:#CCFF00;font-weight:700;
+      margin-left:auto;
+    ">已解锁 6/12</span>
+  </div>
+  <div class="glass" style="padding:16px;">
+    <div style="display:flex;justify-content:space-around;flex-wrap:wrap;gap:12px;">
+
+      <div class="achievement">
+        <div class="achievement-icon unlocked" style="background:rgba(255,214,0,0.15);border:1px solid rgba(255,214,0,0.3);">🍸</div>
+        <span style="font-size:10px;color:rgba(255,255,255,0.5);text-align:center;">初次微醺</span>
+      </div>
+      <div class="achievement">
+        <div class="achievement-icon unlocked" style="background:rgba(204,255,0,0.15);border:1px solid rgba(204,255,0,0.3);">🗺️</div>
+        <span style="font-size:10px;color:rgba(255,255,255,0.5);text-align:center;">探店达人</span>
+      </div>
+      <div class="achievement">
+        <div class="achievement-icon unlocked" style="background:rgba(0,255,178,0.15);border:1px solid rgba(0,255,178,0.3);">👥</div>
+        <span style="font-size:10px;color:rgba(255,255,255,0.5);text-align:center;">社交蝴蝶</span>
+      </div>
+      <div class="achievement">
+        <div class="achievement-icon unlocked" style="background:rgba(255,92,0,0.15);border:1px solid rgba(255,92,0,0.3);">🔥</div>
+        <span style="font-size:10px;color:rgba(255,255,255,0.5);text-align:center;">连续打卡</span>
+      </div>
+      <div class="achievement">
+        <div class="achievement-icon unlocked" style="background:rgba(123,47,255,0.15);border:1px solid rgba(123,47,255,0.3);">🤖</div>
+        <span style="font-size:10px;color:rgba(255,255,255,0.5);text-align:center;">AI调酒师</span>
+      </div>
+      <div class="achievement">
+        <div class="achievement-icon unlocked" style="background:rgba(255,214,0,0.15);border:1px solid rgba(255,214,0,0.3);">🥃</div>
+        <span style="font-size:10px;color:rgba(255,255,255,0.5);text-align:center;">铂金酒鬼</span>
+      </div>
+      <div class="achievement">
+        <div class="achievement-icon locked" style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);">💎</div>
+        <span style="font-size:10px;color:rgba(255,255,255,0.35);text-align:center;">钻石传说</span>
+      </div>
+      <div class="achievement">
+        <div class="achievement-icon locked" style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);">🌙</div>
+        <span style="font-size:10px;color:rgba(255,255,255,0.35);text-align:center;">深夜守护</span>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     4. 月度社交报告
+     ============================================================ -->
+<div class="fu4" style="padding:0 16px 32px;">
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+    <span style="font-size:16px;">📊</span>
+    <span style="font-size:16px;font-weight:800;">我的月度社交报告</span>
+  </div>
+
+  <div class="report-card">
+    <div style="padding:20px;">
+
+      <!-- 报告头部 -->
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:16px;">
+        <div>
+          <div style="font-size:12px;color:rgba(255,255,255,0.35);letter-spacing:2px;margin-bottom:4px;">2026 · 03月报告</div>
+          <div style="font-size:20px;font-weight:900;line-height:1.2;">你是本月最活跃的<br/><span style="color:#CCFF00;">夜间社交达人</span> 🏆</div>
+        </div>
+        <!-- 分享按钮 -->
+        <button class="share-btn" onclick="showPoster()" style="flex-shrink:0;margin-left:12px;">
+          📸 生成<br/>朋友圈海报
+        </button>
+      </div>
+
+      <!-- 数据亮点 -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;">
+        <div style="background:rgba(255,255,255,0.04);border-radius:12px;padding:12px;">
+          <div style="font-size:11px;color:rgba(255,255,255,0.35);margin-bottom:4px;">最爱的酒</div>
+          <div style="font-size:15px;font-weight:700;">🍸 马天尼</div>
+          <div style="font-size:11px;color:rgba(255,255,255,0.45);margin-top:2px;">本月喝了 5 次</div>
+        </div>
+        <div style="background:rgba(255,255,255,0.04);border-radius:12px;padding:12px;">
+          <div style="font-size:11px;color:rgba(255,255,255,0.35);margin-bottom:4px;">最常去的地方</div>
+          <div style="font-size:15px;font-weight:700;">🏮 NEON酒馆</div>
+          <div style="font-size:11px;color:rgba(255,255,255,0.45);margin-top:2px;">打卡 4 次</div>
+        </div>
+        <div style="background:rgba(255,255,255,0.04);border-radius:12px;padding:12px;">
+          <div style="font-size:11px;color:rgba(255,255,255,0.35);margin-bottom:4px;">最晚的一次</div>
+          <div style="font-size:15px;font-weight:700;">🌙 凌晨3:42</div>
+          <div style="font-size:11px;color:rgba(255,255,255,0.45);margin-top:2px;">3月18日</div>
+        </div>
+        <div style="background:rgba(255,255,255,0.04);border-radius:12px;padding:12px;">
+          <div style="font-size:11px;color:rgba(255,255,255,0.35);margin-bottom:4px;">微醺指数</div>
+          <div style="font-size:15px;font-weight:700;color:#CCFF00;text-shadow:0 0 12px rgba(204,255,0,0.5);">⚡ 92分</div>
+          <div style="font-size:11px;color:rgba(255,255,255,0.45);margin-top:2px;">超越 87% 用户</div>
+        </div>
+      </div>
+
+      <!-- 微醺频率条形图 -->
+      <div style="margin-bottom:4px;">
+        <div style="font-size:11px;color:rgba(255,255,255,0.35);margin-bottom:8px;letter-spacing:1px;">本月微醺频率</div>
+        <div style="display:flex;align-items:flex-end;gap:4px;height:40px;">
+          <!-- 每周数据 -->
+          <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;">
+            <div style="width:100%;background:linear-gradient(180deg,#CCFF00,#00FFB2);border-radius:3px 3px 0 0;height:60%;opacity:0.8;"></div>
+            <span style="font-size:9px;color:rgba(255,255,255,0.3);">W1</span>
+          </div>
+          <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;">
+            <div style="width:100%;background:linear-gradient(180deg,#CCFF00,#00FFB2);border-radius:3px 3px 0 0;height:90%;"></div>
+            <span style="font-size:9px;color:rgba(255,255,255,0.3);">W2</span>
+          </div>
+          <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;">
+            <div style="width:100%;background:linear-gradient(180deg,#CCFF00,#00FFB2);border-radius:3px 3px 0 0;height:75%;opacity:0.9;"></div>
+            <span style="font-size:9px;color:rgba(255,255,255,0.3);">W3</span>
+          </div>
+          <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;">
+            <div style="width:100%;background:linear-gradient(180deg,rgba(204,255,0,0.4),rgba(0,255,178,0.4));border-radius:3px 3px 0 0;height:40%;border:1px dashed rgba(204,255,0,0.4);"></div>
+            <span style="font-size:9px;color:rgba(255,255,255,0.3);">W4</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     海报弹窗
+     ============================================================ -->
+<div id="poster-modal" onclick="closePoster(event)">
+  <div class="poster-box">
+    <!-- 海报内容 -->
+    <div style="
+      background:linear-gradient(160deg,#03001B 0%,#1a0050 40%,#030066 100%);
+      border:1px solid rgba(204,255,0,0.3);
+      border-radius:24px;
+      padding:28px 24px;
+      position:relative;overflow:hidden;
+    ">
+      <!-- 装饰光斑 -->
+      <div style="position:absolute;top:-40px;right:-40px;width:160px;height:160px;border-radius:50%;background:radial-gradient(circle,rgba(204,255,0,0.15) 0%,transparent 70%);pointer-events:none;"></div>
+      <div style="position:absolute;bottom:-30px;left:-30px;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,rgba(123,47,255,0.2) 0%,transparent 70%);pointer-events:none;"></div>
+
+      <!-- 品牌 -->
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+        <div style="
+          background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);
+          border-radius:999px;padding:5px 16px;
+          font-size:14px;font-weight:800;letter-spacing:3px;
+        ">喝了吗</div>
+        <div style="font-size:11px;color:rgba(255,255,255,0.3);">2026.03 月报</div>
+      </div>
+
+      <!-- 用户 -->
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
+        <div class="avatar-ring">
+          <div style="width:52px;height:52px;border-radius:50%;overflow:hidden;border:2px solid #0a0030;">
+            <img src="avatars/avatar-33.svg" style="width:100%;height:100%;object-fit:cover;" />
+          </div>
+        </div>
+        <div>
+          <div style="font-size:16px;font-weight:900;">深夜调酒师</div>
+          <div class="level-badge" style="display:inline-block;margin-top:4px;">🥃 铂金酒鬼</div>
+        </div>
+      </div>
+
+      <!-- 核心数据 -->
+      <div style="
+        background:rgba(204,255,0,0.06);border:1px solid rgba(204,255,0,0.15);
+        border-radius:16px;padding:16px;margin-bottom:16px;
+        display:flex;justify-content:space-around;
+      ">
+        <div style="text-align:center;">
+          <div style="font-size:28px;font-weight:900;color:#CCFF00;text-shadow:0 0 12px rgba(204,255,0,0.6);">12</div>
+          <div style="font-size:11px;color:rgba(255,255,255,0.45);margin-top:2px;">次微醺</div>
+        </div>
+        <div style="width:1px;background:rgba(255,255,255,0.08);"></div>
+        <div style="text-align:center;">
+          <div style="font-size:28px;font-weight:900;color:#00FFB2;text-shadow:0 0 12px rgba(0,255,178,0.6);">8</div>
+          <div style="font-size:11px;color:rgba(255,255,255,0.4);margin-top:2px;">新朋友</div>
+        </div>
+        <div style="width:1px;background:rgba(255,255,255,0.08);"></div>
+        <div style="text-align:center;">
+          <div style="font-size:28px;font-weight:900;color:#FF5C00;text-shadow:0 0 12px rgba(255,92,0,0.6);">5</div>
+          <div style="font-size:11px;color:rgba(255,255,255,0.4);margin-top:2px;">家酒吧</div>
+        </div>
+      </div>
+
+      <!-- 金句 -->
+      <div style="text-align:center;margin-bottom:20px;">
+        <div style="font-size:18px;font-weight:900;line-height:1.4;">微醺不醉</div>
+        <div style="font-size:18px;font-weight:900;color:#CCFF00;line-height:1.4;text-shadow:0 0 12px rgba(204,255,0,0.5);">文化有味</div>
+        <div style="font-size:11px;color:rgba(255,255,255,0.3);margin-top:6px;letter-spacing:2px;">相遇于微醺 · 共鸣于深夜</div>
+      </div>
+
+      <!-- 二维码占位 -->
+      <div style="display:flex;align-items:center;justify-content:center;gap:12px;">
+        <div style="
+          width:52px;height:52px;border-radius:10px;
+          background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);
+          display:flex;align-items:center;justify-content:center;font-size:24px;
+        ">📱</div>
+        <div>
+          <div style="font-size:12px;color:rgba(255,255,255,0.5);">扫码加入</div>
+          <div style="font-size:13px;font-weight:700;">喝了吗 · 夜间社交圈</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 关闭提示 -->
+    <div style="text-align:center;margin-top:14px;">
+      <span style="font-size:12px;color:rgba(255,255,255,0.3);">点击空白处关闭 · 长按图片保存</span>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// 饮酒记录数据（2026年3月）
+// ============================================================
+const records = {
+  '2026-3-1':  { level:'tipsy',  title:'周末微醺',   venue:'NEON 霓虹酒馆',   drinks:['马天尼','苏打水'],           friends:2, note:'周六夜晚，一杯马天尼，刚刚好的微醺，和朋友聊了很久。' },
+  '2026-3-5':  { level:'drunk',  title:'生日大醉',   venue:'Cyber Bar',        drinks:['威士忌','精酿啤酒','特调'],  friends:5, note:'朋友生日局，喝多了，但很快乐，凌晨才回家。' },
+  '2026-3-8':  { level:'tipsy',  title:'浪漫夜晚',   venue:'深夜食堂',         drinks:['清酒','梅酒'],               friends:1, note:'和她一起喝了清酒，聊了很久，很美好的夜晚。' },
+  '2026-3-12': { level:'tipsy',  title:'探店打卡',   venue:'Pink Moon',        drinks:['金汤力','莫吉托'],           friends:3, note:'探店打卡，金汤力超好喝，下次还来。' },
+  '2026-3-14': { level:'sober',  title:'理性饮酒',   venue:'The Vault',        drinks:['精酿啤酒'],                  friends:2, note:'只喝了一杯，开车回家，理性饮酒。' },
+  '2026-3-18': { level:'drunk',  title:'电音派对',   venue:'酒精疗养院活动',   drinks:['伏特加','龙舌兰','特调'],    friends:8, note:'参加了酒精疗养院Vol.3，电音太燃了，喝多了。' },
+  '2026-3-20': { level:'tipsy',  title:'独饮时光',   venue:'家里',             drinks:['红酒'],                      friends:0, note:'一个人在家，一杯红酒，一部电影，也挺好的。' },
+  '2026-3-21': { level:'tipsy',  title:'AI特调之夜', venue:'NEON 霓虹酒馆',   drinks:['赛博朋克孟婆汤（AI特调）'],  friends:3, note:'用AI调酒功能生成了专属配方，调酒师现场复刻，味道绝了。' },
+}
+
+const levelConfig = {
+  tipsy: { icon:'🍸', label:'微醺', color:'#CCFF00', barColor:'linear-gradient(90deg,#CCFF00,#00FFB2)' },
+  drunk: { icon:'🍺', label:'大醉', color:'#FF5C00', barColor:'linear-gradient(90deg,#FF5C00,#FFD600)' },
+  sober: { icon:'🥤', label:'清醒', color:'#00FFB2', barColor:'linear-gradient(90deg,#00FFB2,#7B2FFF)' },
+}
+
+let currentYear = 2026, currentMonth = 3
+let selectedDate = null
+
+// ============================================================
+// 渲染日历
+// ============================================================
+function renderCalendar(year, month) {
+  document.getElementById('month-label').textContent = `${year}年 ${month}月`
+  const count = Object.keys(records).filter(k => k.startsWith(`${year}-${month}-`)).length
+  document.getElementById('month-sub').textContent = `本月已微醺 ${count} 次`
+
+  const grid = document.getElementById('cal-grid')
+  grid.innerHTML = ''
+
+  const firstDay = new Date(year, month - 1, 1).getDay()
+  const daysInMonth = new Date(year, month, 0).getDate()
+  const offset = firstDay === 0 ? 6 : firstDay - 1
+
+  // 空格
+  for (let i = 0; i < offset; i++) {
+    const empty = document.createElement('div')
+    empty.className = 'cal-cell'
+    grid.appendChild(empty)
+  }
+
+  // 日期
+  for (let d = 1; d <= daysInMonth; d++) {
+    const key = `${year}-${month}-${d}`
+    const rec = records[key]
+    const isToday = (year === 2026 && month === 3 && d === 21)
+    const isSelected = (selectedDate === key)
+
+    const cell = document.createElement('div')
+    cell.className = 'cal-cell' +
+      (rec ? ' has-record' : '') +
+      (isToday ? ' today' : '') +
+      (isSelected ? ' selected' : '')
+
+    if (rec) {
+      const cfg = levelConfig[rec.level]
+      cell.innerHTML = `
+        <span class="drink-mark ${rec.level}">${cfg.icon}</span>
+        <span class="day-num">${d}</span>
+      `
+      cell.onclick = () => selectDate(key, d, rec)
+    } else {
+      cell.innerHTML = `<span class="day-num">${d}</span>`
+    }
+
+    grid.appendChild(cell)
+  }
+}
+
+// ============================================================
+// 选中日期
+// ============================================================
+function selectDate(key, day, rec) {
+  // 取消上一个选中
+  document.querySelectorAll('.cal-cell.selected').forEach(c => c.classList.remove('selected'))
+
+  if (selectedDate === key) {
+    selectedDate = null
+    hideDetail()
+    return
+  }
+  selectedDate = key
+
+  // 高亮当前格子
+  const cells = document.querySelectorAll('.cal-cell.has-record')
+  cells.forEach(c => {
+    if (c.querySelector('.day-num') && c.querySelector('.day-num').textContent == day) {
+      c.classList.add('selected')
+    }
+  })
+
+  showDetail(key, day, rec)
+}
+
+function showDetail(key, day, rec) {
+  const cfg = levelConfig[rec.level]
+  const [y, m, d] = key.split('-')
+
+  document.getElementById('detail-date').textContent = `${y}年${m}月${d}日`
+  document.getElementById('detail-title').textContent = rec.title
+  document.getElementById('detail-venue').textContent = rec.venue
+  document.getElementById('detail-note').textContent = rec.note
+
+  // 状态标签
+  const tag = document.getElementById('detail-level-tag')
+  tag.textContent = `${cfg.icon} ${cfg.label}`
+  tag.style.color = cfg.color
+  tag.style.borderColor = cfg.color + '66'
+  tag.style.background = cfg.color + '18'
+
+  // 顶部彩色条
+  document.getElementById('detail-bar').style.background = cfg.barColor
+
+  // 饮品标签
+  const drinksEl = document.getElementById('detail-drinks')
+  drinksEl.innerHTML = rec.drinks.map(d => `
+    <span style="
+      background:rgba(255,255,255,0.07);border-radius:6px;
+      padding:3px 9px;font-size:12px;color:rgba(255,255,255,0.7);
+    ">${d}</span>
+  `).join('')
+
+  // 朋友头像
+  const friendsEl = document.getElementById('detail-friends')
+  const friendsText = document.getElementById('detail-friends-text')
+  if (rec.friends > 0) {
+    friendsEl.innerHTML = Array.from({length: Math.min(rec.friends, 3)}, (_, i) => `
+      <img src="avatars/avatar-${10+i}.svg"
+        style="width:24px;height:24px;border-radius:50%;border:2px solid #0a0030;margin-left:${i>0?'-6px':'0'};"
+      />
+    `).join('')
+    friendsText.textContent = `与 ${rec.friends} 位朋友`
+  } else {
+    friendsEl.innerHTML = ''
+    friendsText.textContent = '独自一人'
+  }
+
+  const card = document.getElementById('detail-card')
+  card.classList.remove('hidden')
+  card.classList.add('visible')
+  setTimeout(() => card.scrollIntoView({ behavior:'smooth', block:'nearest' }), 100)
+}
+
+function hideDetail() {
+  const card = document.getElementById('detail-card')
+  card.classList.remove('visible')
+  card.classList.add('hidden')
+}
+
+// ============================================================
+// 月份切换
+// ============================================================
+function prevMonth() {
+  if (currentMonth === 1) { currentMonth = 12; currentYear-- }
+  else currentMonth--
+  selectedDate = null
+  hideDetail()
+  renderCalendar(currentYear, currentMonth)
+}
+function nextMonth() {
+  if (currentMonth === 12) { currentMonth = 1; currentYear++ }
+  else currentMonth++
+  selectedDate = null
+  hideDetail()
+  renderCalendar(currentYear, currentMonth)
+}
+
+// ============================================================
+// 海报弹窗
+// ============================================================
+function showPoster() {
+  document.getElementById('poster-modal').classList.add('show')
+}
+function closePoster(e) {
+  if (e.target === document.getElementById('poster-modal')) {
+    document.getElementById('poster-modal').classList.remove('show')
+  }
+}
+
+// ============================================================
+// 初始化
+// ============================================================
+window.addEventListener('DOMContentLoaded', () => {
+  renderCalendar(currentYear, currentMonth)
+  // XP 进度条动画
+  setTimeout(() => {
+    document.getElementById('xp-bar').style.width = '76%'
+  }, 400)
+  // 默认展开今天的记录
+  setTimeout(() => {
+    const todayKey = '2026-3-21'
+    if (records[todayKey]) selectDate(todayKey, 21, records[todayKey])
+  }, 600)
+})
+
+// ============================================================
+// 头像上传
+// ============================================================
+function uploadAvatar(input) {
+  const file = input.files[0]
+  if (!file) return
+  const reader = new FileReader()
+  reader.onload = e => {
+    const base64 = e.target.result
+    // 保存到 localStorage
+    localStorage.setItem('userAvatar', base64)
+    // 更新页面头像
+    document.getElementById('user-avatar').src = base64
+    // 同步更新海报弹窗里的头像
+    const posterAvatar = document.querySelector('#poster-modal img')
+    if (posterAvatar) posterAvatar.src = base64
+  }
+  reader.readAsDataURL(file)
+}
+
+// 页面加载时读取已保存的头像
+;(function loadAvatar() {
+  const saved = localStorage.getItem('userAvatar')
+  if (saved) {
+    const img = document.getElementById('user-avatar')
+    if (img) img.src = saved
+  }
+})()
+let currentMyTab = 'posts'
+
+function switchMyTab(tab) {
+  currentMyTab = tab
+  document.getElementById('my-posts-list').style.display = tab === 'posts' ? 'block' : 'none'
+  document.getElementById('my-likes-list').style.display = tab === 'likes' ? 'block' : 'none'
+
+  const btnPosts = document.getElementById('tab-my-posts')
+  const btnLikes = document.getElementById('tab-my-likes')
+  if (tab === 'posts') {
+    btnPosts.style.background = '#CCFF00'; btnPosts.style.color = '#111'
+    btnLikes.style.background = 'transparent'; btnLikes.style.color = 'rgba(255,255,255,0.4)'
+  } else {
+    btnLikes.style.background = '#CCFF00'; btnLikes.style.color = '#111'
+    btnPosts.style.background = 'transparent'; btnPosts.style.color = 'rgba(255,255,255,0.4)'
+  }
+}
+
+async function renderMyPosts() {
+  const container = document.getElementById('my-posts-list')
+  container.innerHTML = '<div style="text-align:center;padding:20px;color:rgba(255,255,255,0.3);font-size:12px;">加载中...</div>'
+
+  let posts = []
+  try {
+    posts = await fetchMyPosts()
+  } catch (e) {
+    // 降级到本地
+    posts = JSON.parse(localStorage.getItem('userPosts') || '[]')
+  }
+
+  if (posts.length === 0) {
+    container.innerHTML = `
+      <div style="text-align:center;padding:32px 0;color:rgba(255,255,255,0.25);">
+        <div style="font-size:36px;margin-bottom:8px;">📭</div>
+        <div style="font-size:13px;">还没有发布过动态</div>
+      </div>`
+    return
+  }
+
+  container.innerHTML = posts.map((post, idx) => {
+    const coverHtml = post.media && post.media.length > 0
+      ? `<img src="${post.media[0]}" style="width:72px;height:72px;border-radius:10px;object-fit:cover;flex-shrink:0;cursor:pointer;" onclick="openPost(${idx})" />`
+      : `<div style="width:72px;height:72px;border-radius:10px;background:linear-gradient(135deg,rgba(204,255,0,0.15),rgba(123,47,255,0.15));display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0;cursor:pointer;" onclick="openPost(${idx})">🍹</div>`
+
+    const tagsHtml = (post.tags || []).map(t =>
+      `<span style="background:rgba(204,255,0,0.1);border:1px solid rgba(204,255,0,0.25);border-radius:4px;padding:2px 6px;font-size:10px;color:#CCFF00;">${t.value || t}</span>`
+    ).join('')
+
+    return `
+      <div style="
+        display:flex;gap:12px;align-items:flex-start;
+        padding:14px;margin-bottom:10px;
+        background:rgba(255,255,255,0.04);
+        border:1px solid rgba(255,255,255,0.08);
+        border-radius:14px;
+        position:relative;
+        cursor:pointer;
+      " onclick="openPost(${idx})">
+        ${coverHtml}
+        <div style="flex:1;min-width:0;">
+          ${tagsHtml ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;">${tagsHtml}</div>` : ''}
+          ${post.title ? `<p style="font-size:14px;font-weight:800;color:#fff;margin:0 0 4px;">${post.title}</p>` : ''}
+          <p style="font-size:13px;color:rgba(255,255,255,0.6);line-height:1.5;margin:0 0 6px;
+            display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">
+            ${post.content || '分享了一条动态'}
+          </p>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-size:11px;color:rgba(255,255,255,0.3);">${post.time || '刚刚'}</span>
+            ${post.location ? `<span style="font-size:11px;color:rgba(255,255,255,0.3);">📍 ${post.location}</span>` : ''}
+            <span style="font-size:11px;color:rgba(255,255,255,0.3);margin-left:auto;">🤍 ${post.likes || 0}</span>
+          </div>
+        </div>
+        <button onclick="event.stopPropagation();deleteMyPost(${idx}, '${post.id}')" style="
+          position:absolute;top:10px;right:10px;
+          width:26px;height:26px;border-radius:50%;
+          background:rgba(255,59,92,0.15);
+          border:1px solid rgba(255,59,92,0.3);
+          color:#FF3B5C;font-size:13px;
+          display:flex;align-items:center;justify-content:center;
+          cursor:pointer;flex-shrink:0;
+        ">✕</button>
+      </div>
+    `
+  }).join('')
+
+  // 存到 window 供 openPost 使用
+  window._myPosts = posts
+}
+
+function renderMyLikes() {
+  const likes = JSON.parse(localStorage.getItem('userLikes') || '[]')
+  const container = document.getElementById('my-likes-list')
+
+  if (likes.length === 0) {
+    container.innerHTML = `
+      <div style="text-align:center;padding:32px 0;color:rgba(255,255,255,0.25);">
+        <div style="font-size:36px;margin-bottom:8px;">🤍</div>
+        <div style="font-size:13px;">还没有点赞过帖子</div>
+      </div>`
+    return
+  }
+
+  container.innerHTML = likes.map((post, idx) => {
+    const coverHtml = post.cover || (post.media && post.media[0])
+      ? `<img src="${post.cover || post.media[0]}" style="width:72px;height:72px;border-radius:10px;object-fit:cover;flex-shrink:0;" />`
+      : `<div style="width:72px;height:72px;border-radius:10px;background:linear-gradient(135deg,rgba(255,92,0,0.15),rgba(255,214,0,0.15));display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0;">🍸</div>`
+
+    return `
+    <div style="
+      display:flex;gap:12px;align-items:flex-start;
+      padding:14px;margin-bottom:10px;
+      background:rgba(255,255,255,0.04);
+      border:1px solid rgba(255,255,255,0.08);
+      border-radius:14px;cursor:pointer;
+    " onclick="openLikedPost(${idx})">
+      ${coverHtml}
+      <div style="flex:1;min-width:0;">
+        ${post.title ? `<p style="font-size:14px;font-weight:800;color:#fff;margin:0 0 4px;">${post.title}</p>` : ''}
+        <p style="font-size:13px;color:rgba(255,255,255,0.6);line-height:1.5;margin:0 0 6px;
+          display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">
+          ${post.content || post.body || '一条帖子'}
+        </p>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span style="font-size:11px;color:rgba(255,255,255,0.4);">${post.author?.name || '用户'}</span>
+          <span style="font-size:11px;color:rgba(255,255,255,0.25);">· ${post.time || post.author?.time || ''}</span>
+          <span style="font-size:11px;color:#FF5C00;margin-left:auto;">❤️ 已点赞</span>
+        </div>
+      </div>
+    </div>`
+  }).join('')
+}
+
+function openLikedPost(idx) {
+  const likes = JSON.parse(localStorage.getItem('userLikes') || '[]')
+  const post = likes[idx]
+  if (!post) return
+  // 如果是系统帖子（有数字 id），跳转到 post-detail
+  if (post.id && !isNaN(post.id)) {
+    location.href = `post-detail.html?id=${post.id}`
+  } else {
+    // 用户发布的帖子，跳转到 user-post-detail
+    sessionStorage.setItem('userPostDetail', JSON.stringify(post))
+    location.href = 'user-post-detail.html'
+  }
+}
+
+function openPost(idx) {
+  const posts = window._myPosts || JSON.parse(localStorage.getItem('userPosts') || '[]')
+  const post = posts[idx]
+  if (!post) return
+  sessionStorage.setItem('userPostDetail', JSON.stringify(post))
+  location.href = 'user-post-detail.html'
+}
+
+async function deleteMyPost(idx, postId) {
+  if (!confirm('确定删除这条动态吗？')) return
+  try {
+    if (postId && !isNaN(postId)) {
+      await deletePost(postId)
+    }
+  } catch (e) {
+    console.warn('云端删除失败:', e)
+  }
+  // 同时清本地
+  const posts = JSON.parse(localStorage.getItem('userPosts') || '[]')
+  posts.splice(idx, 1)
+  localStorage.setItem('userPosts', JSON.stringify(posts))
+  renderMyPosts()
+}
+
+// 页面加载时渲染
+document.addEventListener('DOMContentLoaded', () => {
+  renderMyPosts()
+  renderMyLikes()
+})
+</script>
+</body>
+</html>
